@@ -1,0 +1,45 @@
+{
+  "token": "",
+  "pin": "",
+  "port": 8765,
+  "discoveryPort": 8766,
+  "editorPort": 8767,
+  "accent": "#3ddc97",
+  "chefUrl": "",
+  "chefToken": "",
+  "startPage": "main",
+  "pages": [
+    {
+      "id": "main",
+      "name": "Start",
+      "cols": 4,
+      "rows": 3,
+      "buttons": [
+        { "id": "mic", "pos": 0, "label": "Mikro", "icon": "set:mic", "action": { "type": "mic" } },
+        { "id": "play", "pos": 1, "label": "Play/Pause", "icon": "set:play", "action": { "type": "media", "op": "playpause" } },
+        { "id": "volup", "pos": 2, "label": "Lauter", "icon": "set:volume-2", "action": { "type": "volume", "op": "up" } },
+        { "id": "taskmgr", "pos": 3, "label": "Taskmanager", "icon": "set:activity", "action": { "type": "hotkey", "keys": "ctrl+shift+esc" } },
+        { "id": "notepad", "pos": 4, "label": "Editor", "icon": "set:file-text", "action": { "type": "launch", "path": "notepad.exe" } },
+        { "id": "web", "pos": 5, "label": "Browser", "icon": "set:globe", "action": { "type": "url", "url": "https://example.org" } },
+        { "id": "tools", "pos": 6, "label": "Werkzeuge", "icon": "set:folder", "action": { "type": "page", "page": "tools" } }
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Werkzeuge",
+      "folder": true,
+      "cols": 4,
+      "rows": 3,
+      "buttons": [
+        {
+          "id": "greet", "pos": 0, "label": "Gruß", "icon": "set:terminal",
+          "action": { "type": "multi", "steps": [
+            { "type": "launch", "path": "notepad.exe" },
+            { "type": "text", "text": "Hallo!", "delayMs": 800 }
+          ] }
+        },
+        { "id": "lock", "pos": 1, "label": "Sperren", "icon": "set:lock", "action": { "type": "lock" } }
+      ]
+    }
+  ]
+}

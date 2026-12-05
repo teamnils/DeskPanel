@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-11-30T14:45:37+01:00",
+  "server": {
+    "cpu_percent": 7.4,
+    "ram": { "used": 6442450944, "total": 16777216000 },
+    "disks": [
+      { "mount": "/", "label": "SSD", "used": 175000000000, "total": 500000000000 },
+      { "mount": "/mnt/data", "label": "HDD", "used": 2560000000000, "total": 4000000000000 }
+    ],
+    "cpu_temp_c": 55,
+    "uptime_s": 372519
+  },
+  "services": {
+    "online": 11,
+    "total": 12,
+    "list": [
+      { "name": "Web", "up": true },
+      { "name": "Files", "up": true },
+      { "name": "DNS", "up": true },
+      { "name": "Backup", "up": false }
+    ]
+  },
+  "weather": { "place": "Musterstadt", "temp": 4.5, "code": 3, "is_day": true, "min": 0.0, "max": 4.7 },
+  "calendar": [
+    { "title": "Zahnarzt", "start": "2026-11-30T16:30:00+01:00", "all_day": false, "calendar": "Privat" },
+    { "title": "Müllabfuhr: Gelbe Tonne", "start": "2026-12-01", "all_day": true, "calendar": "Haushalt" },
+    { "title": "2. Advent", "start": "2026-12-06", "all_day": true, "calendar": "Feiertage" },
+    { "title": "Weihnachtsfeier mit der ganzen Abteilung im Restaurant", "start": "2026-12-11T18:00:00+01:00", "all_day": false, "calendar": "Arbeit" }
+  ]
+}

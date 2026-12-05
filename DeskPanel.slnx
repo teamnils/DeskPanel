@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/agent/">
+    <Project Path="agent/DeckAgent.Core/DeckAgent.Core.csproj" />
+    <Project Path="agent/DeckAgent.TestClient/DeckAgent.TestClient.csproj" />
+    <Project Path="agent/DeckAgent.Tests/DeckAgent.Tests.csproj" />
+    <Project Path="agent/DeckAgent/DeckAgent.csproj" />
+  </Folder>
+</Solution>

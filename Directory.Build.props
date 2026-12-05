@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Builds must not contain the paths of the machine they were made on. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>
+  </PropertyGroup>
+</Project>

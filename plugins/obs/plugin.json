@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "obs",
+  "name": "OBS",
+  "version": "1.0.0",
+  "icon": "video",
+  "run": { "file": "plugin.ps1" },
+  "settings": [
+    { "key": "password", "type": "secret", "label": "WebSocket-Passwort" },
+    { "key": "port", "type": "number", "label": "Port", "default": 4455 }
+  ],
+  "actions": [
+    { "id": "scene", "name": "Szene wechseln", "icon": "clapperboard", "state": true,
+      "fields": [ { "key": "scene", "type": "select", "label": "Szene", "dynamic": true } ] },
+    { "id": "record", "name": "Aufnahme an/aus", "icon": "circle-dot", "state": true },
+    { "id": "stream", "name": "Stream an/aus", "icon": "radio", "state": true },
+    { "id": "mute", "name": "Quelle stumm an/aus", "icon": "mic-off", "state": true,
+      "fields": [ { "key": "source", "type": "select", "label": "Quelle", "dynamic": true } ] }
+  ]
+}

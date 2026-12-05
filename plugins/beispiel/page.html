@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  /* One self-contained file. Chrome 79: no flex gap, aspect-ratio, inset, :is(). Text at least 3.4vw (3 mm). */
+  html, body { margin: 0; height: 100%; background: #000; color: #eef0f1; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 4vw; }
+  #count { font-size: 18vw; font-weight: 600; line-height: 1; }
+  .dim { color: #9ca4ab; }
+  button { margin-top: 4vw; padding: 3vw 8vw; border: 0; border-radius: 3vw; background: #17191c; color: #eef0f1; font: inherit; }
+  button:active { background: #3ddc97; color: #06100b; }
+</style>
+<div class="dim" id="name">Warte auf Daten …</div>
+<div id="count">–</div>
+<div id="last">&nbsp;</div>
+<div class="dim" id="time">&nbsp;</div>
+<button type="button" id="go">Grüßen</button>
+<script>
+  // DeskPlugin is provided by the panel: onData(fn) receives what the plugin sends,
+  // action(id) triggers one of the actions listed for this page in plugin.json.
+  var set = function (id, text) { document.getElementById(id).textContent = text; };
+  DeskPlugin.onData(function (d) {
+    set('name', 'Für ' + d.name);
+    set('count', d.count);
+    set('last', d.last || 'Noch kein Gruß');
+    set('time', d.time);
+  });
+  document.getElementById('go').onclick = function () { DeskPlugin.action('gruss'); };
+</script>

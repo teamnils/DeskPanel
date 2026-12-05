@@ -1,0 +1,647 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.WebSockets;
+using System.Text.Json;
+using DeckAgent.Core.Actions;
+using DeckAgent.Core.Plugins;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace DeckAgent.Core;
+
+public sealed class ServerOptions
+{
+    /// <summary>Listen on 127.0.0.1 only (development: no firewall prompt).</summary>
+    public bool LoopbackOnly { get; init; }
+    /// <summary>Overrides the configured port; 0 picks a free one (tests).</summary>
+    public int? Port { get; init; }
+    public TimeSpan AuthTimeout { get; init; } = TimeSpan.FromSeconds(5);
+    /// <summary>The phone app offered for download while pairing is open.</summary>
+    public string ApkPath { get; init; } = Path.Combine(AppContext.BaseDirectory, "DeskPanel.apk");
+}
+
+/// <summary>
+/// WebSocket endpoint for the phone. The phone may only name a button id;
+/// what that button does is defined in the local config.
+/// </summary>
+public sealed class DeckServer : IAsyncDisposable
+{
+    private const int MaxMessageBytes = 4096, MaxConnections = 8;
+
+    private readonly ConfigStore _store;
+    private readonly ActionExecutor _executor;
+    private readonly IStatsSource? _stats;
+    private readonly Func<string?, bool?> _micMuted;
+    private readonly ServerOptions _options;
+    private readonly AuthThrottle _throttle = new();
+    private readonly ConcurrentDictionary<Client, byte> _clients = new();
+    private readonly CancellationTokenSource _stop = new();
+    private WebApplication? _app;
+    private Thread? _statsThread;
+    private int _connections;
+
+    public int Port { get; private set; }
+
+    /// <summary>Opened from the editor; while closed nothing can be paired or downloaded.</summary>
+    public PairingWindow Pairing { get; } = new();
+
+    public string ApkPath => _options.ApkPath;
+
+    private PluginManager? _plugins;
+    public PluginManager? Plugins
+    {
+        get => _plugins;
+        set
+        {
+            _plugins = value;
+            if (value is null) return;
+            value.Changed += () => OnConfigChanged(_store.Current);
+            value.StatesChanged += () => { foreach (var c in _clients.Keys) _ = SendStateAsync(c); };
+            value.Command += command => { foreach (var c in _clients.Keys) _ = c.SendAsync(command); };
+            value.PageData += (page, data) =>
+            {
+                // Live data is dropped rather than queued while the phone is still busy with the last one.
+                foreach (var c in _clients.Keys.Where(c => (c.OpenPage == page || c.Widgets.Contains(page)) && c.ScreenOn && !c.Busy))
+                    _ = c.SendAsync(new { type = "pluginData", page, data });
+            };
+        }
+    }
+
+    private object ConfigMessage(DeckConfig config) => config.PublicView(
+        a => _plugins?.HasState(a) == true,
+        _plugins?.Pages().Select(p => new { id = p.Id, name = p.Name, actions = p.Actions, input = _plugins.PageTakesInput(p.Id) }).ToArray(),
+        _plugins?.Widgets().Select(w => new { id = w.Id, actions = w.Actions }).ToArray());
+
+    public DeckServer(ConfigStore store, ActionExecutor executor, IStatsSource? stats, Func<string?, bool?> micMuted, ServerOptions? options = null)
+    {
+        (_store, _executor, _stats, _micMuted) = (store, executor, stats, micMuted);
+        _options = options ?? new ServerOptions();
+    }
+
+    public async Task StartAsync()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        var port = _options.Port ?? _store.Current.Port;
+        builder.WebHost.ConfigureKestrel(k => k.Listen(_options.LoopbackOnly ? IPAddress.Loopback : IPAddress.Any, port));
+        _app = builder.Build();
+        _app.UseWebSockets(new WebSocketOptions
+        {
+            KeepAliveInterval = TimeSpan.FromSeconds(15),
+            KeepAliveTimeout = TimeSpan.FromSeconds(20),
+        });
+        _app.Map("/ws", HandleRequestAsync);
+        _app.MapGet("/app", ServeApkAsync);
+        await _app.StartAsync();
+        Port = new Uri(_app.Urls.First().Replace("0.0.0.0", "127.0.0.1")).Port;
+
+        _store.Changed += OnConfigChanged;
+        _statsThread = new Thread(StatsLoop) { IsBackground = true, Name = "stats" };
+        _statsThread.Start();
+        Log.Write($"server listening on port {Port}{(_options.LoopbackOnly ? " (loopback only)" : "")}");
+    }
+
+    private void OnConfigChanged(DeckConfig config)
+    {
+        foreach (var client in _clients.Keys)
+        {
+            // A new token ends every session that logged in with the old one, right away.
+            if (client.Token != config.Token) _ = client.CloseAsync((WebSocketCloseStatus)4001, "token changed");
+            else _ = PushConfigAsync(client, config);
+        }
+    }
+
+    private async Task PushConfigAsync(Client client, DeckConfig config)
+    {
+        await client.SendAsync(ConfigMessage(config));
+        await SendStateAsync(client); // there may be new microphone buttons
+    }
+
+    private volatile string? _frontApp;
+
+    private object AppMessage() => new
+    {
+        type = "app",
+        page = _store.Current.Pages.FirstOrDefault(p => InFront(p.Apps))?.Id
+            ?? _store.Current.SwipePages.FirstOrDefault(s => InFront(s.Apps))?.Page,
+    };
+
+    private bool InFront(List<string>? apps) => apps?.Any(a => string.Equals(a, _frontApp, StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>Another program is in front: tells the phones which page belongs to it (or none). Only the page id.</summary>
+    public async Task ShowAppAsync(string exe)
+    {
+        _frontApp = exe;
+        _plugins?.Publish("app", new() { ["exe"] = exe });
+        var message = AppMessage();
+        foreach (var client in _clients.Keys) await client.SendAsync(message);
+    }
+
+    /// <summary>Switches the page on every connected phone.</summary>
+    public async Task NavigateAsync(string page)
+    {
+        foreach (var client in _clients.Keys) await client.SendAsync(new { type = "navigate", page });
+    }
+
+    private async Task SendIconAsync(Client client, string reference)
+    {
+        // Only images that a button actually uses are handed out.
+        if (!_store.Current.Pages.SelectMany(p => p.Buttons).Any(b => b.Icon == reference)) return;
+        if (new IconStore(_store.DataDir).ImagePath(reference) is not { } path) return;
+        var png = Convert.ToBase64String(await File.ReadAllBytesAsync(path));
+        await client.SendAsync(new { type = "icon", @ref = reference, png });
+    }
+
+    private async Task HandleRequestAsync(HttpContext ctx)
+    {
+        var ip = ctx.Connection.RemoteIpAddress;
+        var key = ip?.ToString() ?? "?";
+        if (!IpFilter.IsAllowed(ip)) { Reject(ctx, 403, $"rejected address {key}"); return; }
+        // Browsers always send Origin. Our clients never do, so web pages cannot talk to the agent.
+        if (ctx.Request.Headers.ContainsKey("Origin")) { Reject(ctx, 403, $"rejected browser request from {key}"); return; }
+        if (!ctx.WebSockets.IsWebSocketRequest) { Reject(ctx, 400, $"non-websocket request from {key}"); return; }
+        if (_throttle.IsBlocked(key)) { Reject(ctx, 429, $"throttled {key}"); return; }
+        if (Interlocked.Increment(ref _connections) > MaxConnections)
+        {
+            Interlocked.Decrement(ref _connections);
+            Reject(ctx, 503, "too many connections");
+            return;
+        }
+
+        try
+        {
+            using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, _stop.Token);
+            var client = new Client(socket);
+            var result = await AuthenticateAsync(client, key, linked.Token);
+            if (result == Login.Failed)
+            {
+                _throttle.Fail(key);
+                Log.Write($"authentication failed from {key}");
+                await client.CloseAsync((WebSocketCloseStatus)4001, "unauthorized");
+                return;
+            }
+            if (result == Login.Paired)
+            {
+                await client.CloseAsync(WebSocketCloseStatus.NormalClosure, "paired");
+                return;
+            }
+            await ServeAsync(client, key, linked.Token);
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException)
+        {
+            Log.Write($"connection to {key} lost: {e.GetType().Name}");
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _connections);
+        }
+    }
+
+    /// <summary>The APK holds no secrets, but is only offered while the user is pairing.</summary>
+    private async Task ServeApkAsync(HttpContext ctx)
+    {
+        var ip = ctx.Connection.RemoteIpAddress;
+        if (!IpFilter.IsAllowed(ip)) { Reject(ctx, 403, $"rejected download from {ip}"); return; }
+        if (Pairing.Current is null || !File.Exists(_options.ApkPath))
+        {
+            Reject(ctx, 404, $"download refused for {ip}: pairing closed or no APK");
+            return;
+        }
+        ctx.Response.ContentType = "application/vnd.android.package-archive";
+        ctx.Response.Headers.ContentDisposition = "attachment; filename=\"DeskPanel.apk\"";
+        ctx.Response.ContentLength = new FileInfo(_options.ApkPath).Length;
+        Log.Write($"APK download by {ip}");
+        await ctx.Response.SendFileAsync(_options.ApkPath, ctx.RequestAborted);
+    }
+
+    private static void Reject(HttpContext ctx, int status, string reason)
+    {
+        ctx.Response.StatusCode = status;
+        Log.Write(reason);
+    }
+
+    private enum Login { Failed, Authenticated, Paired }
+
+    /// <summary>The next message, or null if none arrives in time.</summary>
+    private async Task<JsonDocument?> ReceiveInTimeAsync(Client client, CancellationToken ct)
+    {
+        // Not a cancellation token: cancelling a receive aborts the socket before we can say 4001.
+        var receive = client.ReceiveAsync(MaxMessageBytes, ct);
+        if (await Task.WhenAny(receive, Task.Delay(_options.AuthTimeout, ct)) != receive)
+        {
+            _ = receive.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            return null;
+        }
+        return await receive;
+    }
+
+    private async Task<Login> AuthenticateAsync(Client client, string key, CancellationToken ct)
+    {
+        var nonce = Auth.NewNonce();
+        await client.SendAsync(new { type = "hello", v = 1, nonce });
+        try
+        {
+            using var message = await ReceiveInTimeAsync(client, ct);
+            if (message is null) return Login.Failed;
+            var root = message.RootElement;
+            if (Str(root, "type") == "pair_start") return await PairAsync(client, key, root, ct);
+            if (Str(root, "type") != "auth" || Str(root, "cnonce") is not { Length: >= 16 and <= 64 } cnonce) return Login.Failed;
+            var token = _store.Current.Token;
+            if (!Auth.Matches(Auth.ClientProof(token, nonce, cnonce), Str(root, "proof"))) return Login.Failed;
+            await client.SendAsync(new { type = "auth_ok", proof = Auth.ServerProof(token, nonce, cnonce) });
+            client.Token = token;
+            return Login.Authenticated;
+        }
+        catch (Exception e) when (e is OperationCanceledException or JsonException or WebSocketException or FormatException)
+        {
+            return Login.Failed;
+        }
+    }
+
+    /// <summary>Hands the token to a phone that knows the code shown in the editor (see Pairing.cs).</summary>
+    private async Task<Login> PairAsync(Client client, string key, JsonElement start, CancellationToken ct)
+    {
+        async Task<Login> Refuse(string reason)
+        {
+            Log.Write($"pairing refused for {key}: {reason}");
+            await client.SendAsync(new { type = "pair_error", error = reason });
+            return Login.Failed;
+        }
+
+        if (_store.Current.Pin.Length == 0) return await Refuse("no_pin");
+        if (Pairing.Current is not { } window) return await Refuse("closed");
+        var a = Convert.FromBase64String(Str(start, "a") ?? "");
+        var attempt = new Srp.Server(window.Code);
+        await client.SendAsync(new { type = "pair_challenge", salt = Convert.ToBase64String(attempt.Salt), b = Convert.ToBase64String(attempt.B) });
+
+        using var proof = await ReceiveInTimeAsync(client, ct);
+        if (proof is null || Str(proof.RootElement, "type") != "pair_proof") return await Refuse("no_proof");
+        var m1 = Convert.FromBase64String(Str(proof.RootElement, "m1") ?? "");
+        if (Pairing.Verify(attempt, window.Code, a, m1) is not { } session) return await Refuse("wrong_code");
+
+        var config = _store.Current;
+        var payload = JsonSerializer.SerializeToUtf8Bytes(
+            new { token = config.Token, chefUrl = config.ChefUrl, chefToken = config.ChefToken }, ConfigStore.Wire);
+        var (iv, data) = Srp.Encrypt(session.Key, payload);
+        await client.SendAsync(new
+        {
+            type = "pair_ok",
+            m2 = Convert.ToBase64String(session.M2),
+            iv = Convert.ToBase64String(iv),
+            data = Convert.ToBase64String(data),
+        });
+        Log.Write($"phone paired from {key}");
+        return Login.Paired;
+    }
+
+    private async Task ServeAsync(Client client, string key, CancellationToken ct)
+    {
+        _clients[client] = 0;
+        Log.Write($"client connected {key}");
+        PublishPhones();
+        try
+        {
+            await client.SendAsync(ConfigMessage(_store.Current));
+            await SendStateAsync(client);
+            if (_frontApp is not null) await client.SendAsync(AppMessage());
+            while (!ct.IsCancellationRequested)
+            {
+                using var message = await client.ReceiveAsync(MaxMessageBytes, ct);
+                if (message is null) break;
+                // A regenerated token drops sessions that logged in with the old one.
+                if (client.Token != _store.Current.Token) break;
+                Handle(client, message.RootElement, ct);
+            }
+        }
+        catch (JsonException)
+        {
+            Log.Write($"invalid message from {key}, closing");
+        }
+        finally
+        {
+            if (client.OpenPage is { } open) _plugins?.PageOpen(open, false);
+            foreach (var widget in client.Widgets) _plugins?.PageOpen(widget, false);
+            _clients.TryRemove(client, out _);
+            PublishPhones();
+            await client.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye");
+            Log.Write($"client disconnected {key}");
+        }
+    }
+
+    private void PublishPhones()
+    {
+        var count = _clients.Count;
+        if (count == 0) _plugins?.ForgetPhone();
+        _plugins?.Publish("phone", new() { ["connected"] = count > 0, ["count"] = count });
+    }
+
+    private void Handle(Client client, JsonElement m, CancellationToken ct)
+    {
+        switch (Str(m, "type"))
+        {
+            case "press" when Str(m, "id") is { } id && Num(m, "seq") is { } seq:
+                // Not awaited: a multi action with delays must not block the next button.
+                _ = PressAsync(client, id, seq, ct);
+                break;
+            case "screen" when m.TryGetProperty("on", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                client.ScreenOn = on.GetBoolean();
+                Log.Write($"phone screen {(client.ScreenOn ? "on" : "off")}");
+                if (client.ScreenOn) _ = SendStateAsync(client);
+                _plugins?.Publish("screen", new() { ["on"] = client.ScreenOn });
+                break;
+            case "battery" when Num(m, "level") is { } level and >= 0 and <= 100:
+                var charging = m.TryGetProperty("charging", out var c) && c.ValueKind == JsonValueKind.True;
+                if (client.Battery != (level, charging))
+                {
+                    client.Battery = (level, charging);
+                    Log.Write($"phone battery {level}%{(charging ? " charging" : "")}");
+                    _plugins?.Publish("battery", new() { ["level"] = level, ["charging"] = charging });
+                }
+                break;
+            // The page now on the phone: only ids that exist are passed on.
+            case "shown" when Str(m, "page") is { } onScreen:
+                var macro = _store.Current.Pages.FirstOrDefault(p => p.Id == onScreen);
+                var view = macro is null ? _plugins?.Pages().FirstOrDefault(p => p.Id == onScreen) : null;
+                if (macro is not null || view?.Id is not null)
+                    _plugins?.Publish("page", new() { ["page"] = onScreen, ["name"] = macro?.Name ?? view!.Value.Name });
+                break;
+            case "update" when !client.Updating:
+                client.Updating = true;
+                _ = SendUpdateAsync(client);
+                break;
+            case "pluginPage" when Str(m, "page") is { } page:
+                if (client.OpenPage is { } previous) _plugins?.PageOpen(previous, false);
+                client.OpenPage = page;
+                _ = SendPageAsync(client, page);
+                break;
+            case "pageClose" when client.OpenPage is { } closing:
+                client.OpenPage = null;
+                _plugins?.PageOpen(closing, false);
+                break;
+            // Only the id of an action the manifest lists for this page: never parameters or commands.
+            case "pageAction" when Str(m, "action") is { } action && client.OpenPage is { } current:
+                _ = PageActionAsync(client, current, action, ct);
+                break;
+            case "pageInput" when client.OpenPage is { } shown && Str(m, "kind") is { } kind
+                && m.TryGetProperty("x", out var px) && px.ValueKind == JsonValueKind.Number
+                && m.TryGetProperty("y", out var py) && py.ValueKind == JsonValueKind.Number:
+                // Not logged: positions are private, and there are many. Moves are limited per second.
+                if (kind != "move" || client.AllowMove())
+                    _plugins?.RunPageInput(shown, kind, px.GetDouble(), py.GetDouble(), (int)(Num(m, "dy") ?? 0));
+                break;
+            case "device" when m.TryGetProperty("admin", out var admin) && admin.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                Log.Write($"phone device admin: {(admin.GetBoolean() ? "yes" : "no")}, app version {Num(m, "version") ?? 0}");
+                break;
+            case "widgetHtml" when Str(m, "widget") is { } wanted:
+                _ = client.SendAsync(new { type = "widget", widget = wanted, html = _plugins?.PageHtml(wanted) });
+                break;
+            // Which widgets are on the screen now.
+            case "widgetsVisible" when m.TryGetProperty("widgets", out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() <= 8:
+                var visible = list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)
+                    .Where(id => _plugins?.PageHtml(id) is not null).ToHashSet();
+                var before = client.Widgets;
+                client.Widgets = visible;
+                foreach (var id in before.Except(visible)) _plugins?.PageOpen(id, false);
+                foreach (var id in visible.Except(before)) _plugins?.PageOpen(id, true);
+                break;
+            // Only an action the manifest lists for this widget, and only while it is shown.
+            case "widgetAction" when Str(m, "widget") is { } from && Str(m, "action") is { } what && client.Widgets.Contains(from):
+                _ = PageActionAsync(client, from, what, ct);
+                break;
+            case "memory" when Num(m, "appKb") is { } appKb && Num(m, "freeMb") is { } freeMb:
+                Log.Write($"phone memory after plugin page: app {appKb / 1024} MB, free {freeMb} MB");
+                break;
+            case "icon" when Str(m, "ref") is { } reference:
+                _ = SendIconAsync(client, reference);
+                break;
+            case "latency" when Num(m, "seq") is { } s && m.TryGetProperty("ms", out var ms) && ms.TryGetDouble(out var value):
+                Log.Write($"latency seq={s} roundtrip={value:F1}ms");
+                break;
+            default:
+                Log.Write("ignored unknown message");
+                break;
+        }
+    }
+
+    /// <summary>The new app, only if it is intact and signed with the release key.</summary>
+    private async Task SendUpdateAsync(Client client)
+    {
+        const int chunk = 32 * 1024;
+        try
+        {
+            var apk = File.Exists(_options.ApkPath) && new FileInfo(_options.ApkPath).Length <= 20_000_000
+                ? await File.ReadAllBytesAsync(_options.ApkPath) : null;
+            if (apk is null || !ApkSignature.IsSignedWith(apk, ApkSignature.TrustedCertificate(AppContext.BaseDirectory)))
+            {
+                Log.Write("update refused: no APK or not signed with the release key");
+                await client.SendAsync(new { type = "updateInfo", error = "Kein gültiges Update auf dem PC." });
+                return;
+            }
+            var chunks = (apk.Length + chunk - 1) / chunk;
+            await client.SendAsync(new { type = "updateInfo", size = apk.Length, chunks, sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(apk)) });
+            for (var i = 0; i < chunks; i++)
+                await client.SendAsync(new { type = "updateChunk", index = i, data = Convert.ToBase64String(apk, i * chunk, Math.Min(chunk, apk.Length - i * chunk)) });
+            Log.Write($"update sent to the phone ({apk.Length} bytes)");
+        }
+        catch (IOException e) { Log.Write($"sending the update failed: {e.Message}"); }
+        finally { client.Updating = false; }
+    }
+
+    private async Task SendPageAsync(Client client, string page)
+    {
+        var html = _plugins?.PageHtml(page);
+        await client.SendAsync(new { type = "pluginPage", page, html, error = html is null ? "Plugin-Seite nicht verfügbar." : null });
+        if (html is not null) _plugins!.PageOpen(page, true);
+    }
+
+    private async Task PageActionAsync(Client client, string page, string action, CancellationToken ct)
+    {
+        string? error = null;
+        try { await Task.Run(() => _plugins!.RunPageActionAsync(page, action, ct), ct); }
+        catch (Exception e)
+        {
+            error = e.Message;
+            Log.Write($"page action on {page} failed: {e.Message}");
+        }
+        if (error is not null) await client.SendAsync(new { type = "pageError", error });
+    }
+
+    private async Task PressAsync(Client client, string id, long seq, CancellationToken ct)
+    {
+        var watch = Stopwatch.StartNew();
+        string? error = null;
+        var button = _store.Current.FindButton(id);
+        if (button is null)
+        {
+            error = "unknown button";
+            Log.Write($"press rejected: unknown button (seq={seq})");
+        }
+        else
+        {
+            try
+            {
+                // Off the receive loop, so a slow action cannot delay other messages.
+                await Task.Run(() => _executor.ExecuteAsync(button.Action,
+                    page => client.SendAsync(new { type = "navigate", page }), ct), ct);
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                Log.Write($"button '{button.Id}' ({button.Action.Type}) failed: {e.Message}");
+            }
+        }
+        var execMs = watch.Elapsed.TotalMilliseconds;
+        await client.SendAsync(new { type = "ack", id, seq, ok = error is null, error, execMs = Math.Round(execMs, 2) });
+        if (button is not null)
+        {
+            Log.Write($"press id={button.Id} type={button.Action.Type} seq={seq} ok={error is null} exec={execMs:F1}ms");
+            if (button.Action.Type is ActionTypes.Mic or ActionTypes.Multi)
+            {
+                foreach (var c in _clients.Keys) await SendStateAsync(c);
+            }
+        }
+    }
+
+    /// <summary>For every microphone button the state of exactly its device.</summary>
+    private Dictionary<string, bool?> MicStates()
+    {
+        var cache = new Dictionary<string, bool?>();
+        return _store.Current.Pages.SelectMany(p => p.Buttons)
+            .Where(b => b.Action.Type == ActionTypes.Mic)
+            .ToDictionary(b => b.Id, b =>
+            {
+                var device = b.Action.Device ?? "";
+                if (!cache.TryGetValue(device, out var muted)) cache[device] = muted = _micMuted(device);
+                return muted;
+            });
+    }
+
+    private static string Fingerprint(Dictionary<string, bool?> states) =>
+        string.Join(';', states.Select(s => $"{s.Key}={s.Value}"));
+
+    private async Task SendStateAsync(Client client)
+    {
+        var buttons = MicStates();
+        client.LastMic = Fingerprint(buttons);
+        var plugins = _plugins?.States();
+        await client.SendAsync(new
+        {
+            type = "state", buttons, plugins,
+            looks = _plugins?.Looks(), slot = _plugins?.Slot(), brightness = _plugins?.Brightness(),
+        });
+    }
+
+    /// <summary>~1 Hz, and only while a phone reports its screen as on.</summary>
+    private void StatsLoop()
+    {
+        var statsFailed = false;
+        while (!_stop.Token.WaitHandle.WaitOne(1000))
+        {
+            var watching = _clients.Keys.Where(c => c.ScreenOn).ToList();
+            if (watching.Count == 0) continue;
+            try
+            {
+                // Picks up changes made elsewhere, e.g. in the Windows settings.
+                var mic = Fingerprint(MicStates());
+                foreach (var c in watching.Where(c => c.LastMic != mic)) _ = SendStateAsync(c);
+                if (_stats is not null)
+                {
+                    var stats = _stats.Read();
+                    foreach (var c in watching) _ = c.SendAsync(stats);
+                }
+                statsFailed = false;
+            }
+            catch (Exception e)
+            {
+                if (!statsFailed) Log.Write($"reading stats failed: {e.Message}");
+                statsFailed = true;
+            }
+        }
+        _stats?.Dispose();
+    }
+
+    private static string? Str(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String
+            ? p.GetString() : null;
+
+    private static long? Num(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.Number
+        && p.TryGetInt64(out var v) ? v : null;
+
+    public async ValueTask DisposeAsync()
+    {
+        _store.Changed -= OnConfigChanged;
+        await _stop.CancelAsync();
+        _statsThread?.Join(TimeSpan.FromSeconds(3));
+        if (_app is not null) await _app.DisposeAsync();
+    }
+
+    private sealed class Client(WebSocket socket)
+    {
+        private readonly SemaphoreSlim _sendGate = new(1, 1);
+        public string Token { get; set; } = "";
+        public volatile bool ScreenOn;
+        /// <summary>The plugin page this phone is showing.</summary>
+        public volatile string? OpenPage;
+        /// <summary>The widgets this phone is showing. Replaced as a whole, never changed in place.</summary>
+        public volatile HashSet<string> Widgets = [];
+        public volatile bool Updating;
+        public bool Busy => _sendGate.CurrentCount == 0;
+
+        private long _moveSecond;
+        private int _moves;
+        public bool AllowMove()
+        {
+            var second = Environment.TickCount64 / 1000;
+            if (second != _moveSecond) (_moveSecond, _moves) = (second, 0);
+            return ++_moves <= 40;
+        }
+        public string LastMic { get; set; } = "";
+        public (long, bool)? Battery { get; set; }
+
+        public async Task SendAsync(object message)
+        {
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(message, message.GetType(), ConfigStore.Wire);
+            await _sendGate.WaitAsync();
+            try
+            {
+                if (socket.State != WebSocketState.Open) return;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, timeout.Token);
+            }
+            catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException) { }
+            finally { _sendGate.Release(); }
+        }
+
+        public async Task<JsonDocument?> ReceiveAsync(int maxBytes, CancellationToken ct)
+        {
+            var buffer = new byte[maxBytes];
+            var length = 0;
+            while (true)
+            {
+                if (length == buffer.Length) throw new JsonException("message too large");
+                var result = await socket.ReceiveAsync(buffer.AsMemory(length), ct);
+                if (result.MessageType != WebSocketMessageType.Text) return null;
+                length += result.Count;
+                if (result.EndOfMessage) return JsonDocument.Parse(buffer.AsMemory(0, length));
+            }
+        }
+
+        public async Task CloseAsync(WebSocketCloseStatus status, string reason)
+        {
+            await _sendGate.WaitAsync();
+            try
+            {
+                if (socket.State is not (WebSocketState.Open or WebSocketState.CloseReceived)) return;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await socket.CloseOutputAsync(status, reason, timeout.Token);
+            }
+            catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException) { }
+            finally { _sendGate.Release(); }
+        }
+    }
+}

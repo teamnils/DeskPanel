@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #eef0f1; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; font-size: 3.7vw; user-select: none; -webkit-user-select: none; }
+  #view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; border: 2px solid transparent; }
+  #view.on { border-color: #3ddc97; }
+  img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  #note { color: #9ca4ab; text-align: center; padding: 0 4vw; }
+  [hidden] { display: none; }
+  #bar { display: flex; align-items: center; justify-content: space-between; padding: 1vw 0; }
+  button { height: 10vw; padding: 0 2.5vw; border: 0; border-radius: 2vw; background: #17191c; color: #eef0f1; font: inherit; white-space: nowrap; }
+  button:active { background: #272b30; }
+  button.on { background: #3ddc97; color: #06100b; font-weight: 600; }
+</style>
+<div id="view"><div id="note">Warte auf das Bild …</div><img id="frame" alt="" hidden></div>
+<div id="bar">
+  <button type="button" id="screen">Haupt</button>
+  <button type="button" id="virtual">Virtuell</button>
+  <button type="button" id="next">Fenster ▸</button>
+  <button type="button" id="touch">Touch aus</button>
+</div>
+<script>
+  var view = document.getElementById('view');
+  var frame = document.getElementById('frame');
+  var note = document.getElementById('note');
+  var touchOn = false;
+
+  DeskPlugin.onData(function (d) {
+    if (d.jpg) frame.src = 'data:image/jpeg;base64,' + d.jpg;
+    frame.hidden = !d.jpg;
+    note.hidden = Boolean(d.jpg);
+    note.textContent = d.note || '';
+    // The plugin decides whether touch is on; the page only shows it.
+    touchOn = d.touch === true;
+    view.classList.toggle('on', touchOn);
+    var button = document.getElementById('touch');
+    button.classList.toggle('on', touchOn);
+    button.textContent = touchOn ? 'Touch an' : 'Touch aus';
+  });
+  ['screen', 'virtual', 'next', 'touch'].forEach(function (id) {
+    document.getElementById(id).onclick = function () { DeskPlugin.action(id); };
+  });
+
+  /* Touch: tap = left click, long press = right click, drag = drag, two fingers = scroll.
+     Positions are relative to the picture (0 to 1); the black borders around it do nothing. */
+  var pointers = {};
+  var first = null;   // { id, x, y, px, py, state: 'wait' | 'drag' | 'done' }
+  var timer = null;
+  var scrollY = null;
+  var lastMove = 0;
+
+  function position(e) {
+    var box = frame.getBoundingClientRect();
+    var scale = Math.min(box.width / frame.naturalWidth, box.height / frame.naturalHeight);
+    var width = frame.naturalWidth * scale;
+    var height = frame.naturalHeight * scale;
+    var x = (e.clientX - box.left - (box.width - width) / 2) / width;
+    var y = (e.clientY - box.top - (box.height - height) / 2) / height;
+    return { x: x, y: y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 };
+  }
+  function clamp(v) { return Math.max(0, Math.min(1, v)); }
+  function send(kind, p, dy) { DeskPlugin.input({ kind: kind, x: clamp(p.x), y: clamp(p.y), dy: dy || 0 }); }
+
+  view.addEventListener('pointerdown', function (e) {
+    if (!touchOn || frame.hidden || !frame.naturalWidth) return;
+    pointers[e.pointerId] = e.clientY;
+    view.setPointerCapture(e.pointerId);
+    if (Object.keys(pointers).length === 2) {
+      // second finger: this is a scroll, not a click
+      clearTimeout(timer);
+      if (first && first.state === 'drag') send('up', first.at);
+      if (first) first.state = 'done';
+      scrollY = e.clientY;
+      return;
+    }
+    var at = position(e);
+    if (!at.inside) return;
+    first = { id: e.pointerId, px: e.clientX, py: e.clientY, at: at, start: at, state: 'wait' };
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (first && first.state === 'wait') {
+        first.state = 'done';
+        send('right', first.start);
+      }
+    }, 550);
+  });
+
+  view.addEventListener('pointermove', function (e) {
+    if (pointers[e.pointerId] === undefined) return;
+    if (Object.keys(pointers).length > 1) {
+      if (first && scrollY !== null && Math.abs(e.clientY - scrollY) > window.innerHeight * 0.06) {
+        send('scroll', first.start, e.clientY > scrollY ? 1 : -1);
+        scrollY = e.clientY;
+      }
+      return;
+    }
+    if (!first || e.pointerId !== first.id || first.state === 'done') return;
+    first.at = position(e);
+    if (first.state === 'wait' && Math.abs(e.clientX - first.px) + Math.abs(e.clientY - first.py) > window.innerWidth * 0.03) {
+      clearTimeout(timer);
+      first.state = 'drag';
+      send('down', first.start);
+    }
+    if (first.state === 'drag' && Date.now() - lastMove > 40) {
+      lastMove = Date.now();
+      send('move', first.at);
+    }
+  });
+
+  function release(e) {
+    delete pointers[e.pointerId];
+    if (Object.keys(pointers).length === 0) scrollY = null;
+    if (!first || e.pointerId !== first.id) return;
+    clearTimeout(timer);
+    if (first.state === 'drag') send('up', first.at);
+    else if (first.state === 'wait' && e.type === 'pointerup') send('tap', first.start);
+    first = null;
+  }
+  view.addEventListener('pointerup', release);
+  view.addEventListener('pointercancel', release);
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+</script>

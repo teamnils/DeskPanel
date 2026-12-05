@@ -1,0 +1,25 @@
+{
+  "server": {
+    "cpu_percent": 12.5,
+    "cpu_temp_c": 48,
+    "ram": { "used": 4294967296, "total": 17179869184 },
+    "disks": [
+      { "label": "SSD", "mount": "/", "used": 120000000000, "total": 500000000000 },
+      { "label": "Data", "mount": "/mnt/data", "used": 1500000000000, "total": 4000000000000 }
+    ]
+  },
+  "services": {
+    "online": 2,
+    "total": 3,
+    "list": [
+      { "name": "Web", "up": true },
+      { "name": "Files", "up": true },
+      { "name": "Backup", "up": false }
+    ]
+  },
+  "weather": { "temp": 4.5, "code": 3, "is_day": true, "min": 0.0, "max": 4.7 },
+  "calendar": [
+    { "title": "Dentist", "start": "2030-01-15T16:30:00+01:00", "all_day": false },
+    { "title": "Bin collection", "start": "2030-01-16", "all_day": true }
+  ]
+}

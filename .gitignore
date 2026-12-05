@@ -1,0 +1,47 @@
+# build output
+bin/
+obj/
+build/
+dist/
+release/
+.gradle/
+node_modules/
+*.apk
+*.aab
+*.zip
+*.pdb
+
+# editors
+*.user
+.vs/
+.idea/
+.vscode/
+.claude/
+
+# local runtime data (contains the pairing token, PIN and plugin secrets)
+dev-data/
+config.json
+panel.json
+backups/
+logs/
+*.log
+*.local.*
+local.properties
+.env
+.env.*
+
+# signing keys: never commit these
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+signing.properties
+
+# recordings
+*.mov
+*.MOV
+*.mp4
+*.avi
+*.mkv

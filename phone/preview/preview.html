@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>DeskPanel Vorschau</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0; padding: 16px; background: #3a3f45; color: #eee; font: 14px/1.4 "Segoe UI", sans-serif; }
+    header { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    header > * { margin: 0 14px 6px 0; }
+    select { font: inherit; }
+    #frame { position: relative; overflow: hidden; background: #000; }
+    iframe { border: 0; transform-origin: 0 0; display: block; }
+    p { color: #c9ced3; }
+  </style>
+</head>
+<body>
+  <header>
+    <label>Zustand
+      <select id="scene">
+        <option value="">Hauptansicht</option>
+        <option value="tab=pc">Last-Karte: PC</option>
+        <option value="mic=muted">Mikro stumm</option>
+        <option value="open=page2">Zweite Seite</option>
+        <option value="open=folder">Ordner offen</option>
+        <option value="press=fail">Aktion fehlgeschlagen</option>
+        <option value="pc=offline&amp;tab=pc">PC offline</option>
+        <option value="server=offline">Server offline</option>
+        <option value="pc=connecting&amp;server=connecting">Verbinde …</option>
+        <option value="data=nulls">Daten fehlen (null)</option>
+        <option value="data=empty">Keine Termine</option>
+        <option value="keep=1">„Display an“ aktiv</option>
+        <option value="accent=ff9f43">Andere Akzentfarbe</option>
+        <option value="grid=6x4">Raster 6×4</option>
+        <option value="grid=8x6">Raster 8×6 (Maximum)</option>
+        <option value="open=plugin">Plugin-Seite (Beispiel)</option>
+        <option value="widget=1">Widget (2 Zeilen) mit Buttons darunter</option>
+        <option value="open=pin">PIN-Feld</option>
+        <option value="open=menu">Menü</option>
+        <option value="open=settings">Einstellungen</option>
+        <option value="unpaired=1">Noch nicht gekoppelt</option>
+      </select>
+    </label>
+    <label>Größe
+      <select id="size">
+        <option value="720x360">720×360 (2160×1080, Faktor 3)</option>
+        <option value="823x411">823×411 (kleinere Anzeigegröße)</option>
+        <option value="640x320">640×320 (größere Anzeigegröße)</option>
+        <option value="720x336">720×336 (Statusleiste sichtbar)</option>
+        <option value="672x360">672×360 (Navigationsleiste sichtbar)</option>
+      </select>
+    </label>
+    <label>Darstellung
+      <select id="zoom">
+        <option value="fit">An Fenster anpassen</option>
+        <option value="pixels">2160×1080 Bildschirmpixel</option>
+        <option value="phone">Etwa Handygröße</option>
+      </select>
+    </label>
+  </header>
+  <div id="frame"><iframe id="device" title="Handy"></iframe></div>
+  <p>Wischen: Maus gedrückt ziehen. Versteckter Ausgang: 5× schnell oben links klicken, PIN der Vorschau: 1234.</p>
+  <script>
+    var get = function (id) { return document.getElementById(id); };
+    var device = get('device');
+    function layout() {
+      var size = get('size').value.split('x').map(Number);
+      var mode = get('zoom').value;
+      var scale;
+      if (mode === 'pixels') scale = 2160 / size[0] / window.devicePixelRatio;
+      // A 5.65" 2:1 screen is about 128 mm wide; a CSS inch is 25.4 mm only on a calibrated screen.
+      else if (mode === 'phone') scale = 128 / 25.4 * 96 / size[0];
+      else scale = Math.min((window.innerWidth - 32) / size[0], (window.innerHeight - 130) / size[1]);
+      device.style.width = size[0] + 'px';
+      device.style.height = size[1] + 'px';
+      device.style.transform = 'scale(' + scale + ')';
+      get('frame').style.width = size[0] * scale + 'px';
+      get('frame').style.height = size[1] * scale + 'px';
+    }
+    function reload() { layout(); device.src = '/ui/device.html?' + get('scene').value; }
+    get('scene').onchange = reload;
+    get('size').onchange = reload;
+    get('zoom').onchange = layout;
+    window.onresize = layout;
+    reload();
+  </script>
+</body>
+</html>

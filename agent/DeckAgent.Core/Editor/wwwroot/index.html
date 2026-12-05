@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeskPanel Editor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header>
+    <h1>DeskPanel</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+    <button id="reload" type="button">Verwerfen</button>
+    <button id="save" type="button" class="primary" disabled>Speichern</button>
+  </header>
+  <div id="errors" role="alert" hidden></div>
+  <main>
+    <nav aria-label="Seiten und Einstellungen">
+      <h2>Seiten</h2>
+      <ul id="pages"></ul>
+      <div class="row">
+        <button id="add-page" type="button">+ Seite</button>
+        <button id="add-folder" type="button">+ Ordner</button>
+      </div>
+      <h2>Einstellungen</h2>
+      <label>Akzentfarbe <input id="accent" type="color"></label>
+      <label>PIN fürs Handy <input id="pin" inputmode="numeric" maxlength="8" placeholder="4–8 Ziffern" autocomplete="off"></label>
+      <button id="token" type="button">Token neu erzeugen</button>
+      <p class="hint">Danach muss das Handy neu gekoppelt werden.</p>
+      <h2>Server-Daten fürs Handy</h2>
+      <label>URL <input id="chef-url" type="url" maxlength="200" placeholder="https://…/panel.json (optional)" autocomplete="off"></label>
+      <label>Token <input id="chef-token" type="password" maxlength="200" autocomplete="new-password"></label>
+      <p class="hint">Wird beim Koppeln verschlüsselt ans Handy übergeben. http:// nur im privaten Netz; das Token geht dann unverschlüsselt durchs Netz.</p>
+      <h2>Plugins</h2>
+      <button id="plugins-open" type="button">Plugins verwalten</button>
+      <h2>Handy koppeln</h2>
+      <button id="pair" type="button">Kopplung starten</button>
+      <div id="pairing" role="status" aria-live="polite"></div>
+    </nav>
+    <section id="board" aria-label="Raster">
+      <div id="page-settings" class="row"></div>
+      <div id="grid"></div>
+      <p class="hint">Leeres Feld anklicken: neuer Button. Ziehen: verschieben oder tauschen. Auf eine Seite links ziehen: dorthin verschieben.</p>
+    </section>
+    <aside id="inspector" aria-label="Button bearbeiten"></aside>
+  </main>
+  <dialog id="icons">
+    <div class="row">
+      <input id="icon-search" type="search" placeholder="Icon suchen (englisch), z. B. music, mail, folder" aria-label="Icon suchen">
+      <button id="icon-close" type="button">Schließen</button>
+    </div>
+    <div id="icon-list"></div>
+    <p class="hint" id="icon-count"></p>
+  </dialog>
+  <dialog id="plugin-dialog" aria-label="Plugins">
+    <div class="row">
+      <button id="plugins-reload" type="button">Plugins neu laden</button>
+      <button id="plugins-close" type="button">Schließen</button>
+    </div>
+    <p class="hint">Ordner nach C:\ProgramData\DeskPanel\plugins kopieren (braucht Adminrechte), dann neu laden. Änderungen hier gelten nach „Speichern“.</p>
+    <div id="plugin-list"></div>
+  </dialog>
+  <script src="editor.js"></script>
+</body>
+</html>

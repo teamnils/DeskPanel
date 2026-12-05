@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "spiegel",
+  "name": "Bildschirm spiegeln",
+  "version": "1.1.0",
+  "icon": "monitor",
+  "run": { "file": "plugin.ps1" },
+  "settings": [
+    { "key": "source", "type": "select", "label": "Quelle beim Öffnen", "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Virtueller Bildschirm, sonst Hauptbildschirm" },
+        { "value": "primary", "label": "Hauptbildschirm" }
+      ] },
+    { "key": "window", "type": "text", "label": "Stattdessen Fenster zeigen, dessen Titel das enthält" },
+    { "key": "fps", "type": "number", "label": "Bilder pro Sekunde (1–15)", "default": 10 }
+  ],
+  "actions": [
+    { "id": "screen", "name": "Hauptbildschirm zeigen", "icon": "monitor" },
+    { "id": "virtual", "name": "Virtuellen Bildschirm zeigen", "icon": "monitor-down" },
+    { "id": "next", "name": "Nächstes Fenster zeigen", "icon": "app-window" },
+    { "id": "touch", "name": "Touch an/aus", "icon": "pointer" }
+  ],
+  "pages": [
+    { "id": "main", "name": "Bildschirm", "file": "page.html", "actions": [ "screen", "virtual", "next", "touch" ], "input": true }
+  ]
+}

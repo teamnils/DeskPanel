@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>DeskPanel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <main id="app">
+    <section id="status" aria-label="Status">
+      <div id="clock"></div>
+      <div id="date"></div>
+      <div id="weather"></div>
+      <ul id="events"></ul>
+      <div id="load">
+        <div id="tabs">
+          <button type="button" data-tab="server">Server</button>
+          <button type="button" data-tab="pc">PC</button>
+        </div>
+        <div id="rows"></div>
+        <p id="load-note"></p>
+      </div>
+    </section>
+    <section id="pad" aria-label="Macropad">
+      <header id="bar">
+        <button type="button" id="back" hidden></button>
+        <h1 id="page-name"></h1>
+        <span id="slot" hidden></span>
+        <span id="pc-badge" role="status" hidden></span>
+        <button type="button" id="keep" aria-pressed="false"></button>
+      </header>
+      <div id="view"><div id="grid"></div></div>
+      <div id="dots" aria-hidden="true"></div>
+      <div id="toast" role="alert" hidden></div>
+    </section>
+  </main>
+  <div id="hotspot" aria-hidden="true"></div>
+  <div id="overlay" hidden></div>
+  <script src="icons.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

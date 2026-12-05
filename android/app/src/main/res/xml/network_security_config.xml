@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android cannot express "private addresses only", so plain HTTP is allowed here and restricted in
+     code: Chef.target() uses http only for private network addresses. The status server request is the
+     app's only HTTP request; the web views load nothing from the network. The PC link is a separate,
+     authenticated socket. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

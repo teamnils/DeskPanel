@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_why">DeskPanel schaltet damit das Display aus, wenn dein PC aus ist. Mehr darf die App damit nicht: keine Daten lesen, nichts löschen, kein Passwort ändern. Vor dem Deinstallieren hier wieder abschalten.</string>
+</resources>

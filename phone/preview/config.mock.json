@@ -1,0 +1,46 @@
+{
+  "type": "config",
+  "revision": 1,
+  "accent": "#3ddc97",
+  "pin": "1234",
+  "startPage": "main",
+  "pages": [
+    {
+      "id": "main", "name": "Start", "folder": false, "cols": 4, "rows": 3,
+      "buttons": [
+        { "id": "mic", "pos": 0, "label": "Mikro", "icon": "set:mic", "hasState": true },
+        { "id": "prev", "pos": 1, "label": "Zurück", "icon": "set:skip-back", "hasState": false },
+        { "id": "play", "pos": 2, "label": "Play/Pause", "icon": "set:play", "hasState": false },
+        { "id": "next", "pos": 3, "label": "Weiter", "icon": "set:skip-forward", "hasState": false },
+        { "id": "voldown", "pos": 4, "label": "Leiser", "icon": "set:volume-1", "hasState": false },
+        { "id": "volup", "pos": 5, "label": "Lauter", "icon": "set:volume-2", "hasState": false },
+        { "id": "mute", "pos": 6, "label": "Stumm", "icon": "set:volume-x", "hasState": false },
+        { "id": "lock", "pos": 7, "label": "Sperren", "icon": "set:lock", "hasState": false },
+        { "id": "taskmgr", "pos": 8, "label": "Taskmanager", "icon": "set:activity", "hasState": false },
+        { "id": "browser", "pos": 9, "label": "Browser", "icon": "set:globe", "hasState": false },
+        { "id": "tools", "pos": 10, "label": "Werkzeuge", "icon": "set:folder", "hasState": false, "target": "tools" },
+        { "id": "fail", "pos": 11, "label": "Fehler-Test", "icon": "set:triangle-alert", "hasState": false }
+      ]
+    },
+    {
+      "id": "apps", "name": "Programme", "folder": false, "cols": 4, "rows": 3,
+      "buttons": [
+        { "id": "editor", "pos": 0, "label": "Editor", "icon": "set:file-text", "hasState": false },
+        { "id": "calc", "pos": 1, "label": "Rechner", "icon": "set:calculator", "hasState": false },
+        { "id": "music", "pos": 2, "label": "Musik", "color": "#7ab8ff", "icon": "set:music", "hasState": false },
+        { "id": "mail", "pos": 3, "label": "E-Mail", "color": "#ffc857", "icon": "set:mail", "hasState": false },
+        { "id": "files", "pos": 5, "label": "Dateien", "icon": "set:folder-open", "hasState": false },
+        { "id": "image", "pos": 6, "label": "Eigenes Icon", "icon": "img:0000000000000000000000000000000000000000000000000000000000000000", "hasState": false },
+        { "id": "noicon", "pos": 10, "label": "Nur Text", "hasState": false }
+      ]
+    },
+    {
+      "id": "tools", "name": "Werkzeuge", "folder": true, "cols": 4, "rows": 3,
+      "buttons": [
+        { "id": "shot", "pos": 0, "label": "Screenshot", "icon": "set:camera", "hasState": false },
+        { "id": "term", "pos": 1, "label": "Terminal", "icon": "set:terminal", "hasState": false },
+        { "id": "sleep", "pos": 2, "label": "Energie sparen", "icon": "set:moon", "hasState": false }
+      ]
+    }
+  ]
+}

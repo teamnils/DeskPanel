@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  /* A widget is as large as its cells. Use px: 17px is the 3 mm minimum on the panel. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #17191c; color: #eef0f1; font-family: sans-serif; }
+  body { display: flex; align-items: center; justify-content: space-between; font-size: 17px; padding: 0 16px; box-sizing: border-box; }
+  #count { font-size: 48px; font-weight: 600; line-height: 1; }
+  .text { flex: 1; min-width: 0; padding: 0 16px; }
+  .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dim { color: #9ca4ab; }
+  button { flex: none; height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #272b30; color: #eef0f1; font: inherit; }
+  button:active { background: #3ddc97; color: #06100b; }
+</style>
+<div id="count">–</div>
+<div class="text">
+  <div class="line" id="last">Warte auf Daten …</div>
+  <div class="line dim" id="time"></div>
+</div>
+<button type="button" id="go">Grüßen</button>
+<script>
+  var set = function (id, value) { document.getElementById(id).textContent = value; };
+  DeskPlugin.onData(function (d) {
+    set('count', d.count);
+    set('last', d.last || 'Noch kein Gruß');
+    set('time', d.time);
+  });
+  document.getElementById('go').onclick = function () { DeskPlugin.action('gruss'); };
+</script>

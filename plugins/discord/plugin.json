@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "discord",
+  "name": "Discord",
+  "version": "1.0.0",
+  "icon": "message-circle",
+  "run": { "file": "plugin.ps1" },
+  "settings": [
+    { "key": "muteKeys", "type": "text", "label": "Tasten für Stumm (wie in Discord eingestellt)", "default": "ctrl+shift+f9" },
+    { "key": "deafenKeys", "type": "text", "label": "Tasten für Taub (wie in Discord eingestellt)", "default": "ctrl+shift+f10" },
+    { "key": "webhook", "type": "secret", "label": "Webhook-URL (für Nachrichten)" }
+  ],
+  "actions": [
+    { "id": "mute", "name": "Stumm an/aus", "icon": "mic-off" },
+    { "id": "deafen", "name": "Taub an/aus", "icon": "headphone-off" },
+    { "id": "message", "name": "Nachricht senden", "icon": "send",
+      "fields": [ { "key": "text", "type": "text", "label": "Nachricht" } ] }
+  ]
+}

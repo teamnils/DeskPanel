@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "beispiel",
+  "name": "Beispiel",
+  "version": "1.2.0",
+  "icon": "puzzle",
+  "run": { "file": "plugin.ps1" },
+  "settings": [
+    { "key": "name", "type": "text", "label": "Dein Name", "default": "Welt" }
+  ],
+  "actions": [
+    {
+      "id": "gruss",
+      "name": "Grüßen (an/aus)",
+      "icon": "hand",
+      "fields": [ { "key": "text", "type": "text", "label": "Grußwort", "default": "Hallo" } ],
+      "state": true
+    },
+    { "id": "seite", "name": "Beispiel-Seite zeigen", "icon": "puzzle" }
+  ],
+  "pages": [
+    { "id": "main", "name": "Beispiel", "file": "page.html", "actions": [ "gruss" ] }
+  ],
+  "widgets": [
+    { "id": "status", "name": "Gruß-Zähler", "file": "widget.html", "w": 4, "h": 2, "actions": [ "gruss" ] }
+  ]
+}

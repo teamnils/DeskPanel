@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A status column and a 2x2 button grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#101112" android:pathData="M8,4h32a4,4 0,0 1,4 4v32a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-32a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#3ddc97" android:pathData="M10,12h8v24h-8z" />
+    <path android:fillColor="#eef0f1" android:pathData="M22,12h7v10h-7z M31,12h7v10h-7z M22,26h7v10h-7z M31,26h7v10h-7z" />
+</vector>
