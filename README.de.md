@@ -34,14 +34,14 @@ Trotzdem ausführen**. Der Quellcode ist öffentlich, du kannst alles [selbst ba
 unverändert ist, prüfst du mit dem SHA-256-Hash:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-1.9.0.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-1.9.1.exe -Algorithm SHA256
 ```
 
-| Datei (Release v1.9.0) | SHA-256 |
+| Datei (Release v1.9.1) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-1.9.0.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `9458428f7c89e95c66073c3c49ffe52b0b17f8d83925a73bc5c11128ff82a71e` |
-| `DeskPanel-1.9.0-x86_64.AppImage` (Linux) | `632900a5505448b9388eca8e61843f42c5dfb9f397ce91d030a14531fc4bc842` |
-| `DeskPanel-1.9.0.apk` (Android-App, Deutsch und Englisch) | `ca6c5147b809e86208345f24517ed1beaa262e3f68f0deef9d2b43a6bbd47098` |
+| `DeskPanel-Setup-1.9.1.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `50549e8fddddab261656c386ba1331157c1ddb8a76b806f7a5da02bfde655d61` |
+| `DeskPanel-1.9.1-x86_64.AppImage` (Linux) | `8e31e753617b9b12c1d67e44f118ab5c20db59674c04bc24db1cc7314d2c9df1` |
+| `DeskPanel-1.9.1.apk` (Android-App, Deutsch und Englisch) | `2f055f07bf27ecbf1c0bd67d8400ad75eca5199b8782dd6245738a474e0cf832` |
 
 Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei neben das AppImage legen und
 `sha256sum -c SHA256SUMS.txt --ignore-missing` ausführen.
@@ -52,10 +52,10 @@ Die Linux-Version ist derselbe Agent ohne Tray-Symbol und **weniger getestet als
 Der SmartScreen-Hinweis gilt nur für Windows; unter Linux muss das AppImage nur ausführbar sein.
 
 ```bash
-chmod +x DeskPanel-1.9.0-x86_64.AppImage
-./DeskPanel-1.9.0-x86_64.AppImage                   # startet den Agent, zeigt den Editor-Link, öffnet den Browser
-./DeskPanel-1.9.0-x86_64.AppImage --autostart on    # beim Login starten (~/.config/autostart/deskpanel.desktop)
-./DeskPanel-1.9.0-x86_64.AppImage --lang de         # Sprache festlegen: auto, de oder en
+chmod +x DeskPanel-1.9.1-x86_64.AppImage
+./DeskPanel-1.9.1-x86_64.AppImage                   # startet den Agent, zeigt den Editor-Link, öffnet den Browser
+./DeskPanel-1.9.1-x86_64.AppImage --autostart on    # beim Login starten (~/.config/autostart/deskpanel.desktop)
+./DeskPanel-1.9.1-x86_64.AppImage --lang de         # Sprache festlegen: auto, de oder en
 ```
 
 Für die passenden Buttons werden `xdotool` (Tasten, Text), `wmctrl` (Fenster nach vorn) und `pactl` (Lautstärke,
@@ -64,7 +64,7 @@ Vorerst nur unter Windows: virtueller Bildschirm, Bildschirmspiegelung mit Touch
 Icon-Bilder, CPU-Temperatur, GPU-Werte. Starten AppImages nicht (kein FUSE), hilft `--appimage-extract-and-run`.
 
 **Deinstallation unter Linux:** Das AppImage braucht keine Installation, also einfach die Datei löschen. Um vorher
-auch Konfiguration und Autostart-Eintrag zu entfernen, `./DeskPanel-1.9.0-x86_64.AppImage --uninstall` ausführen
+auch Konfiguration und Autostart-Eintrag zu entfernen, `./DeskPanel-1.9.1-x86_64.AppImage --uninstall` ausführen
 (mit `--yes` ohne Rückfrage). Das löscht `~/.config/deskpanel` und `~/.config/autostart/deskpanel.desktop`.
 
 ## Sprache
@@ -100,7 +100,7 @@ Ein Ladegerät: Das Panel soll dauerhaft am Strom hängen.
 
 ## Auf dem PC installieren
 
-1. Unter [Releases](../../releases) `DeskPanel-Setup-1.9.0.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
+1. Unter [Releases](../../releases) `DeskPanel-Setup-1.9.1.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
    [Download](#download)).
 2. Installationsort und Optionen wählen: Desktop-Verknüpfung, Startmenü-Eintrag, Start mit Windows, DeskPanel nach der
    Installation starten. Ohne Administratorrechte installiert das Setup in einen Benutzerordner.
@@ -146,7 +146,7 @@ Das Protokoll steht in `%TEMP%\DeskPanel-uninstall.log`.
 4. Fragt die App nach **Geräteadministrator**, erlaube es, wenn sich das Display mit dem PC ausschalten soll. Die App
    nutzt nur „Bildschirm sperren“.
 
-Die APK `DeskPanel-1.9.0.apk` gibt es auch auf der Release-Seite.
+Die APK `DeskPanel-1.9.1.apk` gibt es auch auf der Release-Seite.
 
 ### Handy-Einstellungen
 
