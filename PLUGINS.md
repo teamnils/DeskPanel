@@ -37,7 +37,7 @@ Unknown or misspelled fields are an error. Comments and trailing commas are allo
 |---|---|---|
 | `schema` | yes | `1` |
 | `id` | yes | 1–32 characters `a-z 0-9 -`, **equal to the folder name** |
-| `name` | yes | display name, at most 40 characters |
+| `name` | yes | display name, at most 40 characters (text, or one text per language, see below) |
 | `version` | yes | text, at most 20 characters |
 | `icon` | yes | name from [Lucide](https://lucide.dev/icons), e.g. `puzzle`, `video` |
 | `run` | yes | exactly one of `{"file":"plugin.ps1"}` (file in the folder) or `{"command":"node","args":["main.js"]}` (program from PATH) |
@@ -46,13 +46,22 @@ Unknown or misspelled fields are an error. Comments and trailing commas are allo
 | `pages` | no | list of pages, at most 8 |
 | `widgets` | no | list of widgets, at most 8 |
 
+**Languages.** Every `name` and `label` (plugin, action, field, option, page, widget) is either a plain
+string or an object with one text per language: `"name": {"de": "Szene wechseln", "en": "Switch scene"}`.
+The agent picks the language of the PC app (settings in the editor); if it is missing it uses `en`, then any
+text. Plain strings keep working unchanged. Changing the language reloads the plugins. The language
+is also passed to the plugin process as the environment variable `DESKPANEL_LANG` (`de` or `en`), so a plugin
+can answer in it (status text, errors, `text` of a state). `plugins/beispiel` shows all of this, including
+pages that read `d.lang` from the data the plugin sends. Texts that a plugin sends at run time are not
+translated by the agent.
+
 **Field** (in `settings` and in `actions[].fields`):
 
 | Field | Content |
 |---|---|
 | `key` | `A-Z a-z 0-9 _ -`, at most 40 |
 | `type` | `text`, `number`, `bool`, `select`; only in `settings` also `secret` |
-| `label` | label in the editor (German) |
+| `label` | label in the editor (text, or one text per language, see below) |
 | `default` | optional |
 | `options` | for `select`: `[{"value":"a","label":"A"}]` |
 | `dynamic` | `true`: the running plugin supplies the choices (message `options`) |
@@ -216,7 +225,7 @@ Same rules and the same `DeskPlugin` API as pages (`onData`, `action`). Differen
 Example: `plugins\beispiel\widget.html` (counter, last greeting, clock, one button).
 
 ```json
-"widgets": [ { "id": "status", "name": "Gruß-Zähler", "file": "widget.html", "w": 4, "h": 2, "actions": [ "gruss" ] } ]
+"widgets": [ { "id": "status", "name": { "de": "Gruß-Zähler", "en": "Greeting counter" }, "file": "widget.html", "w": 4, "h": 2, "actions": [ "gruss" ] } ]
 ```
 
 ## Example

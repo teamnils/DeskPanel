@@ -13,15 +13,22 @@
 </style>
 <div id="count">–</div>
 <div class="text">
-  <div class="line" id="last">Warte auf Daten …</div>
+  <div class="line" id="last">&nbsp;</div>
   <div class="line dim" id="time"></div>
 </div>
-<button type="button" id="go">Grüßen</button>
+<button type="button" id="go">&nbsp;</button>
 <script>
+  // The plugin sends its language (d.lang); until the first data arrives the phone's language is used.
+  var german = /^de/i.test(navigator.language || '');
+  var tx = function (de, en) { return german ? de : en; };
   var set = function (id, value) { document.getElementById(id).textContent = value; };
+  var paint = function () { set('go', tx('Grüßen', 'Greet')); };
+  set('last', tx('Warte auf Daten …', 'Waiting for data …'));
+  paint();
   DeskPlugin.onData(function (d) {
+    if (d.lang) { german = d.lang === 'de'; paint(); }
     set('count', d.count);
-    set('last', d.last || 'Noch kein Gruß');
+    set('last', d.last || tx('Noch kein Gruß', 'No greeting yet'));
     set('time', d.time);
   });
   document.getElementById('go').onclick = function () { DeskPlugin.action('gruss'); };

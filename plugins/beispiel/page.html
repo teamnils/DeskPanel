@@ -9,19 +9,26 @@
   button { margin-top: 4vw; padding: 3vw 8vw; border: 0; border-radius: 3vw; background: #17191c; color: #eef0f1; font: inherit; }
   button:active { background: #3ddc97; color: #06100b; }
 </style>
-<div class="dim" id="name">Warte auf Daten …</div>
+<div class="dim" id="name">&nbsp;</div>
 <div id="count">–</div>
 <div id="last">&nbsp;</div>
 <div class="dim" id="time">&nbsp;</div>
-<button type="button" id="go">Grüßen</button>
+<button type="button" id="go">&nbsp;</button>
 <script>
   // DeskPlugin is provided by the panel: onData(fn) receives what the plugin sends,
   // action(id) triggers one of the actions listed for this page in plugin.json.
+  // The plugin sends its language (d.lang); until the first data arrives the phone's language is used.
+  var german = /^de/i.test(navigator.language || '');
+  var tx = function (de, en) { return german ? de : en; };
   var set = function (id, text) { document.getElementById(id).textContent = text; };
+  var paint = function () { set('go', tx('Grüßen', 'Greet')); };
+  set('name', tx('Warte auf Daten …', 'Waiting for data …'));
+  paint();
   DeskPlugin.onData(function (d) {
-    set('name', 'Für ' + d.name);
+    if (d.lang) { german = d.lang === 'de'; paint(); }
+    set('name', tx('Für ', 'For ') + d.name);
     set('count', d.count);
-    set('last', d.last || 'Noch kein Gruß');
+    set('last', d.last || tx('Noch kein Gruß', 'No greeting yet'));
     set('time', d.time);
   });
   document.getElementById('go').onclick = function () { DeskPlugin.action('gruss'); };

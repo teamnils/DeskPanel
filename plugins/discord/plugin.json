@@ -6,14 +6,14 @@
   "icon": "message-circle",
   "run": { "file": "plugin.ps1" },
   "settings": [
-    { "key": "muteKeys", "type": "text", "label": "Tasten für Stumm (wie in Discord eingestellt)", "default": "ctrl+shift+f9" },
-    { "key": "deafenKeys", "type": "text", "label": "Tasten für Taub (wie in Discord eingestellt)", "default": "ctrl+shift+f10" },
-    { "key": "webhook", "type": "secret", "label": "Webhook-URL (für Nachrichten)" }
+    { "key": "muteKeys", "type": "text", "label": { "de": "Tasten für Stumm (wie in Discord eingestellt)", "en": "Keys for mute (as set in Discord)" }, "default": "ctrl+shift+f9" },
+    { "key": "deafenKeys", "type": "text", "label": { "de": "Tasten für Taub (wie in Discord eingestellt)", "en": "Keys for deafen (as set in Discord)" }, "default": "ctrl+shift+f10" },
+    { "key": "webhook", "type": "secret", "label": { "de": "Webhook-URL (für Nachrichten)", "en": "Webhook URL (for messages)" } }
   ],
   "actions": [
-    { "id": "mute", "name": "Stumm an/aus", "icon": "mic-off" },
-    { "id": "deafen", "name": "Taub an/aus", "icon": "headphone-off" },
-    { "id": "message", "name": "Nachricht senden", "icon": "send",
-      "fields": [ { "key": "text", "type": "text", "label": "Nachricht" } ] }
+    { "id": "mute", "name": { "de": "Stumm an/aus", "en": "Mute on/off" }, "icon": "mic-off" },
+    { "id": "deafen", "name": { "de": "Taub an/aus", "en": "Deafen on/off" }, "icon": "headphone-off" },
+    { "id": "message", "name": { "de": "Nachricht senden", "en": "Send message" }, "icon": "send",
+      "fields": [ { "key": "text", "type": "text", "label": { "de": "Nachricht", "en": "Message" } } ] }
   ]
 }

@@ -1,5 +1,7 @@
 ﻿# OBS over WebSocket v5 on this PC. Protocol of the panel side: see PLUGINS.md.
 $ErrorActionPreference = 'Stop'
+$script:german = $env:DESKPANEL_LANG -eq 'de'
+function T([string]$de, [string]$en) { if ($script:german) { $de } else { $en } }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
@@ -37,9 +39,9 @@ function Send-States {
                 'stream' { $active = $script:streaming; if ($active) { $label = 'LIVE' } }
                 'mute' {
                     $source = [string]$b.params.source
-                    if ($script:muted.ContainsKey($source)) { $active = $script:muted[$source]; if ($active) { $label = 'STUMM' } }
+                    if ($script:muted.ContainsKey($source)) { $active = $script:muted[$source]; if ($active) { $label = (T 'STUMM' 'MUTED') } }
                 }
-                'scene' { $active = $false; if ([string]$b.params.scene -eq $script:scene) { $label = 'AKTIV' } }
+                'scene' { $active = $false; if ([string]$b.params.scene -eq $script:scene) { $label = (T 'AKTIV' 'ACTIVE') } }
             }
         }
         Send @{ type = 'state'; button = $b.button; active = $active; text = $label }
@@ -73,8 +75,8 @@ function Receive-Socket($milliseconds) {
         $result = $script:receive.Result
         $script:receive = $null
         if ($result.MessageType -eq 'Close') {
-            if ([int]$script:socket.CloseStatus -eq 4009) { throw 'Passwort falsch' }
-            throw 'OBS hat die Verbindung beendet'
+            if ([int]$script:socket.CloseStatus -eq 4009) { throw (T 'Passwort falsch' 'Wrong password') }
+            throw (T 'OBS hat die Verbindung beendet' 'OBS closed the connection')
         }
         $script:text.Write($script:buffer, 0, $result.Count)
         if ($result.EndOfMessage) {
@@ -98,7 +100,7 @@ function Handle-Event($d) {
 
 # One request to OBS; events that arrive meanwhile are handled.
 function Invoke-Obs($type, $data) {
-    if (-not $script:socket) { throw 'OBS ist nicht verbunden' }
+    if (-not $script:socket) { throw (T 'OBS ist nicht verbunden' 'OBS is not connected') }
     $script:requestId++
     $id = "r$($script:requestId)"
     $request = @{ requestType = $type; requestId = $id }
@@ -112,13 +114,13 @@ function Invoke-Obs($type, $data) {
         if ($m.op -eq 7 -and $m.d.requestId -eq $id) {
             if (-not $m.d.requestStatus.result) {
                 $why = $m.d.requestStatus.comment
-                if (-not $why) { $why = "Fehler $($m.d.requestStatus.code)" }
+                if (-not $why) { $why = (T "Fehler $($m.d.requestStatus.code)" "Error $($m.d.requestStatus.code)") }
                 throw "OBS: $why"
             }
             return $m.d.responseData
         }
     }
-    throw 'OBS antwortet nicht'
+    throw (T 'OBS antwortet nicht' 'OBS does not respond')
 }
 
 function Get-Hash($value) {
@@ -137,12 +139,12 @@ function Connect-Obs {
     try {
         $socket.Options.AddSubProtocol('obswebsocket.json')
         $open = $socket.ConnectAsync([Uri]"ws://127.0.0.1:$($script:port)", [Threading.CancellationToken]::None)
-        if (-not $open.Wait(2000)) { throw 'keine Antwort' }
+        if (-not $open.Wait(2000)) { throw (T 'keine Antwort' 'no answer') }
     }
     catch {
         $socket.Dispose()
         $script:nextConnect = (Get-Date).AddSeconds(3)
-        Set-Status $false 'OBS nicht erreichbar (läuft OBS, ist der WebSocket-Server an?)'
+        Set-Status $false (T 'OBS nicht erreichbar (läuft OBS, ist der WebSocket-Server an?)' 'OBS not reachable (is OBS running, is the WebSocket server on?)')
         return
     }
     $script:socket = $socket
@@ -150,21 +152,21 @@ function Connect-Obs {
     $script:text.SetLength(0)
     try {
         $hello = Receive-Socket 3000
-        if (-not $hello -or $hello.op -ne 0) { throw 'unerwartete Antwort' }
+        if (-not $hello -or $hello.op -ne 0) { throw (T 'unerwartete Antwort' 'unexpected answer') }
         $identify = @{ rpcVersion = 1; eventSubscriptions = (4 -bor 8 -bor 64) }   # scenes, inputs, outputs
         if ($hello.d.authentication) {
-            if (-not $script:password) { throw 'OBS verlangt ein Passwort' }
+            if (-not $script:password) { throw (T 'OBS verlangt ein Passwort' 'OBS needs a password') }
             $secret = Get-Hash ($script:password + $hello.d.authentication.salt)
             $identify.authentication = Get-Hash ($secret + $hello.d.authentication.challenge)
         }
         Send-Socket @{ op = 1; d = $identify }
         $answer = Receive-Socket 3000
-        if (-not $answer -or $answer.op -ne 2) { throw 'Anmeldung fehlgeschlagen' }
+        if (-not $answer -or $answer.op -ne 2) { throw (T 'Anmeldung fehlgeschlagen' 'Login failed') }
         $script:recording = [bool](Invoke-Obs 'GetRecordStatus').outputActive
         try { $script:streaming = [bool](Invoke-Obs 'GetStreamStatus').outputActive } catch { $script:streaming = $false }
         $script:scene = [string](Invoke-Obs 'GetSceneList').currentProgramSceneName
         foreach ($b in $script:buttons) { if ($b.action -eq 'mute') { Read-Mute ([string]$b.params.source) } }
-        Set-Status $true 'Mit OBS verbunden'
+        Set-Status $true (T 'Mit OBS verbunden' 'Connected to OBS')
         Send-States
     }
     catch { Disconnect "OBS: $($_.Exception.Message)" }
@@ -175,16 +177,16 @@ function Invoke-Action($m) {
         'record' { $null = Invoke-Obs 'ToggleRecord' }
         'stream' { $null = Invoke-Obs 'ToggleStream' }
         'scene' {
-            if (-not $m.params.scene) { throw 'Keine Szene gewählt' }
+            if (-not $m.params.scene) { throw (T 'Keine Szene gewählt' 'No scene chosen') }
             $null = Invoke-Obs 'SetCurrentProgramScene' @{ sceneName = [string]$m.params.scene }
         }
         'mute' {
-            if (-not $m.params.source) { throw 'Keine Quelle gewählt' }
+            if (-not $m.params.source) { throw (T 'Keine Quelle gewählt' 'No source chosen') }
             $source = [string]$m.params.source
             $script:muted[$source] = [bool](Invoke-Obs 'ToggleInputMute' @{ inputName = $source }).inputMuted
             Send-States
         }
-        default { throw 'Unbekannte Aktion' }
+        default { throw (T 'Unbekannte Aktion' 'Unknown action') }
     }
 }
 
@@ -217,7 +219,7 @@ function Invoke-Message($m) {
                     $options = @((Invoke-Obs 'GetInputList').inputs | ForEach-Object { @{ value = $_.inputName; label = $_.inputName } })
                 }
             }
-            catch { Send @{ type = 'log'; message = "Auswahl nicht lesbar: $($_.Exception.Message)" } }
+            catch { Send @{ type = 'log'; message = (T "Auswahl nicht lesbar: $($_.Exception.Message)" "Choice not readable: $($_.Exception.Message)") } }
             Send @{ type = 'options'; id = $m.id; options = @($options) }
         }
     }
@@ -234,7 +236,7 @@ while ($true) {
             Invoke-Message $message
             if ($message.type -eq 'init') { $ready = $true }
         }
-        catch { Send @{ type = 'log'; message = "Fehler: $($_.Exception.Message)" } }
+        catch { Send @{ type = 'log'; message = (T "Fehler: $($_.Exception.Message)" "Error: $($_.Exception.Message)") } }
         $pending = $stdin.ReadLineAsync()
         continue
     }
@@ -251,7 +253,7 @@ while ($true) {
     }
     catch {
         $reason = $_.Exception.Message
-        if ($_.Exception.InnerException) { $reason = 'Verbindung verloren' }
+        if ($_.Exception.InnerException) { $reason = (T 'Verbindung verloren' 'Connection lost') }
         Disconnect "OBS: $reason"
     }
 }

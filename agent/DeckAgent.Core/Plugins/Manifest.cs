@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -16,14 +17,14 @@ public sealed class RunSpec
 public sealed class OptionSpec
 {
     public string Value { get; set; } = "";
-    public string Label { get; set; } = "";
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Label { get; set; } = "";
 }
 
 public sealed class FieldSpec
 {
     public string Key { get; set; } = "";
     public string Type { get; set; } = "";
-    public string Label { get; set; } = "";
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Label { get; set; } = "";
     public JsonElement? Default { get; set; }
     public List<OptionSpec>? Options { get; set; }
     /// <summary>A select whose choices the running plugin provides.</summary>
@@ -33,7 +34,7 @@ public sealed class FieldSpec
 public sealed class ActionSpec
 {
     public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Name { get; set; } = "";
     public string? Icon { get; set; }
     public List<FieldSpec> Fields { get; set; } = [];
     /// <summary>The plugin reports a live state for buttons with this action.</summary>
@@ -43,7 +44,7 @@ public sealed class ActionSpec
 public sealed class PageSpec
 {
     public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Name { get; set; } = "";
     /// <summary>One self-contained HTML file.</summary>
     public string File { get; set; } = "";
     /// <summary>The only actions this page may trigger.</summary>
@@ -56,7 +57,7 @@ public sealed class PageSpec
 public sealed class WidgetSpec
 {
     public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Name { get; set; } = "";
     /// <summary>One self-contained HTML file.</summary>
     public string File { get; set; } = "";
     /// <summary>Default size; it can be changed per placement.</summary>
@@ -71,7 +72,7 @@ public sealed partial class Manifest
 
     public int Schema { get; set; }
     public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Name { get; set; } = "";
     public string Version { get; set; } = "";
     public string Icon { get; set; } = "";
     public RunSpec Run { get; set; } = new();
@@ -100,7 +101,7 @@ public sealed partial class Manifest
     {
         var errors = new List<string>();
         var path = Path.Combine(folder, "plugin.json");
-        if (!System.IO.File.Exists(path)) return (null, ["plugin.json fehlt."]);
+        if (!System.IO.File.Exists(path)) return (null, [Lang.T("plugin.json fehlt.")]);
         Manifest? m;
         try
         {
@@ -108,82 +109,82 @@ public sealed partial class Manifest
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            return (null, [$"plugin.json ist nicht lesbar: {e.Message}"]);
+            return (null, [Lang.F($"plugin.json ist nicht lesbar: {e.Message}")]);
         }
-        if (m is null) return (null, ["plugin.json ist leer."]);
+        if (m is null) return (null, [Lang.T("plugin.json ist leer.")]);
         m.Check(folder, errors);
         return errors.Count == 0 ? (m, errors) : (null, errors);
     }
 
     private void Check(string folder, List<string> errors)
     {
-        if (Schema != CurrentSchema) errors.Add($"\"schema\" muss {CurrentSchema} sein.");
-        if (!IsPluginId(Id)) errors.Add("\"id\": 1–32 Zeichen aus a–z, 0–9 und -.");
-        else if (Id != Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))) errors.Add($"\"id\" ({Id}) muss wie der Ordner heißen.");
-        if (string.IsNullOrWhiteSpace(Name) || Name.Length > 40) errors.Add("\"name\" fehlt oder ist länger als 40 Zeichen.");
-        if (string.IsNullOrWhiteSpace(Version) || Version.Length > 20) errors.Add("\"version\" fehlt.");
-        if (!IconStore.IsBundled(Icon)) errors.Add($"\"icon\": „{Icon}“ ist kein Lucide-Name.");
+        if (Schema != CurrentSchema) errors.Add(Lang.F($"\"schema\" muss {CurrentSchema} sein."));
+        if (!IsPluginId(Id)) errors.Add(Lang.T("\"id\": 1–32 Zeichen aus a–z, 0–9 und -."));
+        else if (Id != Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))) errors.Add(Lang.F($"\"id\" ({Id}) muss wie der Ordner heißen."));
+        if (string.IsNullOrWhiteSpace(Name) || Name.Length > 40) errors.Add(Lang.T("\"name\" fehlt oder ist länger als 40 Zeichen."));
+        if (string.IsNullOrWhiteSpace(Version) || Version.Length > 20) errors.Add(Lang.T("\"version\" fehlt."));
+        if (!IconStore.IsBundled(Icon)) errors.Add(Lang.F($"\"icon\": „{Icon}“ ist kein Lucide-Name."));
 
-        if (Run is null || (Run.File is null) == (Run.Command is null)) errors.Add("\"run\" braucht genau eines von \"file\" oder \"command\".");
-        else if (Run.File is not null && Inside(folder, Run.File) is null) errors.Add($"\"run.file\": „{Run.File}“ fehlt im Plugin-Ordner.");
-        else if (Run.Command is not null && !Program().IsMatch(Run.Command)) errors.Add("\"run.command\" ist nur ein Programmname ohne Pfad.");
+        if (Run is null || (Run.File is null) == (Run.Command is null)) errors.Add(Lang.T("\"run\" braucht genau eines von \"file\" oder \"command\"."));
+        else if (Run.File is not null && Inside(folder, Run.File) is null) errors.Add(Lang.F($"\"run.file\": „{Run.File}“ fehlt im Plugin-Ordner."));
+        else if (Run.Command is not null && !Program().IsMatch(Run.Command)) errors.Add(Lang.T("\"run.command\" ist nur ein Programmname ohne Pfad."));
 
-        if (Settings is null || Actions is null || Pages is null) { errors.Add("\"settings\", \"actions\" und \"pages\" müssen Listen sein."); return; }
+        if (Settings is null || Actions is null || Pages is null) { errors.Add(Lang.T("\"settings\", \"actions\" und \"pages\" müssen Listen sein.")); return; }
         Fields(Settings, "Einstellung", true, errors);
         CheckWidgets(folder, errors);
-        if (Actions.Count > 50 || Pages.Count > 8) errors.Add("Höchstens 50 Aktionen und 8 Seiten.");
-        if (Actions.Any(a => a is null) || Pages.Any(p => p is null)) { errors.Add("Leerer Eintrag in \"actions\" oder \"pages\"."); return; }
-        if (Actions.Select(a => a.Id).Distinct().Count() != Actions.Count) errors.Add("Aktions-IDs müssen eindeutig sein.");
+        if (Actions.Count > 50 || Pages.Count > 8) errors.Add(Lang.T("Höchstens 50 Aktionen und 8 Seiten."));
+        if (Actions.Any(a => a is null) || Pages.Any(p => p is null)) { errors.Add(Lang.T("Leerer Eintrag in \"actions\" oder \"pages\".")); return; }
+        if (Actions.Select(a => a.Id).Distinct().Count() != Actions.Count) errors.Add(Lang.T("Aktions-IDs müssen eindeutig sein."));
         foreach (var a in Actions)
         {
-            if (!IsKey(a.Id)) errors.Add($"Aktion „{a.Id}“: ungültige ID.");
-            if (string.IsNullOrWhiteSpace(a.Name) || a.Name.Length > 60) errors.Add($"Aktion „{a.Id}“: \"name\" fehlt.");
-            if (a.Icon is not null && !IconStore.IsBundled(a.Icon)) errors.Add($"Aktion „{a.Id}“: unbekanntes Icon „{a.Icon}“.");
-            Fields(a.Fields ?? [], $"Aktion „{a.Id}“, Feld", false, errors);
+            if (!IsKey(a.Id)) errors.Add(Lang.F($"Aktion „{a.Id}“: ungültige ID."));
+            if (string.IsNullOrWhiteSpace(a.Name) || a.Name.Length > 60) errors.Add(Lang.F($"Aktion „{a.Id}“: \"name\" fehlt."));
+            if (a.Icon is not null && !IconStore.IsBundled(a.Icon)) errors.Add(Lang.F($"Aktion „{a.Id}“: unbekanntes Icon „{a.Icon}“."));
+            Fields(a.Fields ?? [], Lang.F($"Aktion „{a.Id}“, Feld"), false, errors);
         }
-        if (Pages.Select(p => p.Id).Distinct().Count() != Pages.Count) errors.Add("Seiten-IDs müssen eindeutig sein.");
+        if (Pages.Select(p => p.Id).Distinct().Count() != Pages.Count) errors.Add(Lang.T("Seiten-IDs müssen eindeutig sein."));
         foreach (var p in Pages)
         {
-            if (!IsKey(p.Id)) errors.Add($"Seite „{p.Id}“: ungültige ID.");
-            if (string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 40) errors.Add($"Seite „{p.Id}“: \"name\" fehlt.");
-            if (Inside(folder, p.File) is not { } file) errors.Add($"Seite „{p.Id}“: Datei „{p.File}“ fehlt im Plugin-Ordner.");
-            else if (new FileInfo(file).Length > MaxPageBytes) errors.Add($"Seite „{p.Id}“: Datei ist größer als 256 KB.");
+            if (!IsKey(p.Id)) errors.Add(Lang.F($"Seite „{p.Id}“: ungültige ID."));
+            if (string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 40) errors.Add(Lang.F($"Seite „{p.Id}“: \"name\" fehlt."));
+            if (Inside(folder, p.File) is not { } file) errors.Add(Lang.F($"Seite „{p.Id}“: Datei „{p.File}“ fehlt im Plugin-Ordner."));
+            else if (new FileInfo(file).Length > MaxPageBytes) errors.Add(Lang.F($"Seite „{p.Id}“: Datei ist größer als 256 KB."));
             foreach (var id in p.Actions ?? [])
-                if (!Actions.Any(a => a.Id == id)) errors.Add($"Seite „{p.Id}“: Aktion „{id}“ gibt es nicht.");
+                if (!Actions.Any(a => a.Id == id)) errors.Add(Lang.F($"Seite „{p.Id}“: Aktion „{id}“ gibt es nicht."));
         }
     }
 
     private void CheckWidgets(string folder, List<string> errors)
     {
-        if (Widgets is null || Widgets.Count > 8 || Widgets.Any(w => w is null)) { errors.Add("\"widgets\": höchstens 8, keine leeren Einträge."); return; }
+        if (Widgets is null || Widgets.Count > 8 || Widgets.Any(w => w is null)) { errors.Add(Lang.T("\"widgets\": höchstens 8, keine leeren Einträge.")); return; }
         // Pages and widgets share the ids: data is addressed by them.
         var ids = Widgets.Select(w => w.Id).Concat((Pages ?? []).Where(p => p is not null).Select(p => p.Id)).ToList();
-        if (ids.Distinct().Count() != ids.Count) errors.Add("IDs von Seiten und Widgets müssen zusammen eindeutig sein.");
+        if (ids.Distinct().Count() != ids.Count) errors.Add(Lang.T("IDs von Seiten und Widgets müssen zusammen eindeutig sein."));
         foreach (var w in Widgets)
         {
-            if (!IsKey(w.Id)) errors.Add($"Widget „{w.Id}“: ungültige ID.");
-            if (string.IsNullOrWhiteSpace(w.Name) || w.Name.Length > 40) errors.Add($"Widget „{w.Id}“: \"name\" fehlt.");
+            if (!IsKey(w.Id)) errors.Add(Lang.F($"Widget „{w.Id}“: ungültige ID."));
+            if (string.IsNullOrWhiteSpace(w.Name) || w.Name.Length > 40) errors.Add(Lang.F($"Widget „{w.Id}“: \"name\" fehlt."));
             if (w.W is < 1 or > ConfigValidator.MaxCols || w.H is < 1 or > ConfigValidator.MaxRows)
-                errors.Add($"Widget „{w.Id}“: \"w\" 1–{ConfigValidator.MaxCols}, \"h\" 1–{ConfigValidator.MaxRows}.");
-            if (Inside(folder, w.File) is not { } file) errors.Add($"Widget „{w.Id}“: Datei „{w.File}“ fehlt im Plugin-Ordner.");
-            else if (new FileInfo(file).Length > MaxPageBytes) errors.Add($"Widget „{w.Id}“: Datei ist größer als 256 KB.");
+                errors.Add(Lang.F($"Widget „{w.Id}“: \"w\" 1–{ConfigValidator.MaxCols}, \"h\" 1–{ConfigValidator.MaxRows}."));
+            if (Inside(folder, w.File) is not { } file) errors.Add(Lang.F($"Widget „{w.Id}“: Datei „{w.File}“ fehlt im Plugin-Ordner."));
+            else if (new FileInfo(file).Length > MaxPageBytes) errors.Add(Lang.F($"Widget „{w.Id}“: Datei ist größer als 256 KB."));
             foreach (var id in w.Actions ?? [])
-                if (Actions?.Any(a => a?.Id == id) != true) errors.Add($"Widget „{w.Id}“: Aktion „{id}“ gibt es nicht.");
+                if (Actions?.Any(a => a?.Id == id) != true) errors.Add(Lang.F($"Widget „{w.Id}“: Aktion „{id}“ gibt es nicht."));
         }
     }
 
     private static void Fields(List<FieldSpec> fields, string where, bool secretsAllowed, List<string> errors)
     {
-        if (fields.Count > 20 || fields.Any(f => f is null)) { errors.Add($"{where}: höchstens 20 Einträge, keine leeren."); return; }
-        if (fields.Select(f => f.Key).Distinct().Count() != fields.Count) errors.Add($"{where}: \"key\" muss eindeutig sein.");
+        if (fields.Count > 20 || fields.Any(f => f is null)) { errors.Add(Lang.F($"{where}: höchstens 20 Einträge, keine leeren.")); return; }
+        if (fields.Select(f => f.Key).Distinct().Count() != fields.Count) errors.Add(Lang.F($"{where}: \"key\" muss eindeutig sein."));
         string[] types = secretsAllowed ? ["text", "number", "bool", "select", "secret"] : ["text", "number", "bool", "select"];
         foreach (var f in fields)
         {
-            var name = $"{where} „{f.Key}“";
-            if (!IsKey(f.Key)) errors.Add($"{name}: ungültiger \"key\".");
-            if (!types.Contains(f.Type)) errors.Add($"{name}: \"type\" muss eines von {string.Join(", ", types)} sein.");
-            if (string.IsNullOrWhiteSpace(f.Label)) errors.Add($"{name}: \"label\" fehlt.");
-            if (f.Type == "select" && !f.Dynamic && f.Options is not { Count: > 0 }) errors.Add($"{name}: \"options\" fehlt.");
+            var name = Lang.F($"{where} „{f.Key}“");
+            if (!IsKey(f.Key)) errors.Add(Lang.F($"{name}: ungültiger \"key\"."));
+            if (!types.Contains(f.Type)) errors.Add(Lang.F($"{name}: \"type\" muss eines von {string.Join(", ", types)} sein."));
+            if (string.IsNullOrWhiteSpace(f.Label)) errors.Add(Lang.F($"{name}: \"label\" fehlt."));
+            if (f.Type == "select" && !f.Dynamic && f.Options is not { Count: > 0 }) errors.Add(Lang.F($"{name}: \"options\" fehlt."));
         }
     }
 

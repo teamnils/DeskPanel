@@ -1,6 +1,8 @@
 ﻿# Discord: mute/deafen by pressing the key combinations set up in Discord, messages through a webhook.
 # Discord offers no state for this, so the buttons show none.
 $ErrorActionPreference = 'Stop'
+$script:german = $env:DESKPANEL_LANG -eq 'de'
+function T([string]$de, [string]$en) { if ($script:german) { $de } else { $en } }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
@@ -33,7 +35,7 @@ function ConvertTo-KeyCodes($combo) {
         elseif ($names.ContainsKey($key)) { $codes += $names[$key] }
         elseif ($key -match '^[a-z0-9]$') { $codes += [int][char]$key.ToUpper() }
         elseif ($key -match '^f([1-9]|1[0-9]|2[0-4])$') { $codes += 0x6F + [int]$Matches[1] }
-        else { throw "Unbekannte Taste '$part' in '$combo'" }
+        else { throw (T "Unbekannte Taste '$part' in '$combo'" "Unknown key '$part' in '$combo'") }
     }
     return , $codes
 }
@@ -63,9 +65,9 @@ function Test-Webhook($url) {
 
 function Send-Message($text) {
     $url = [string]$script:settings.webhook
-    if (-not $url) { throw 'Keine Webhook-URL eingetragen' }
-    if (-not (Test-Webhook $url)) { throw 'Das ist keine Discord-Webhook-URL' }
-    if (-not $text) { throw 'Kein Nachrichtentext (Nachrichten gehen nur über einen Button)' }
+    if (-not $url) { throw (T 'Keine Webhook-URL eingetragen' 'No webhook URL entered') }
+    if (-not (Test-Webhook $url)) { throw (T 'Das ist keine Discord-Webhook-URL' 'That is not a Discord webhook URL') }
+    if (-not $text) { throw (T 'Kein Nachrichtentext (Nachrichten gehen nur über einen Button)' 'No message text (messages only work through a button)') }
     if ($text.Length -gt 2000) { $text = $text.Substring(0, 2000) }
     # No pings: a button must never notify a whole server by accident.
     $body = $utf8.GetBytes((ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() } } -Compress))
@@ -77,8 +79,8 @@ function Send-Message($text) {
         # The exception text may contain the secret URL: report the status only.
         $status = 0
         if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
-        if ($status) { throw "Discord lehnt ab (HTTP $status)" }
-        throw 'Discord nicht erreichbar'
+        if ($status) { throw (T "Discord lehnt ab (HTTP $status)" "Discord refused (HTTP $status)") }
+        throw (T 'Discord nicht erreichbar' 'Discord not reachable')
     }
 }
 
@@ -91,7 +93,7 @@ function Invoke-Message($m) {
             try { $null = ConvertTo-KeyCodes $m.settings.muteKeys; $null = ConvertTo-KeyCodes $m.settings.deafenKeys }
             catch { $problem = $_.Exception.Message }
             if ($problem) { Send @{ type = 'status'; ok = $false; message = $problem } }
-            else { Send @{ type = 'status'; ok = $true; message = 'Bereit (Tasten in Discord gleich einstellen)' } }
+            else { Send @{ type = 'status'; ok = $true; message = (T 'Bereit (Tasten in Discord gleich einstellen)' 'Ready (set the same keys in Discord)') } }
         }
         'action' {
             try {
@@ -99,7 +101,7 @@ function Invoke-Message($m) {
                     'mute' { Send-Keys $script:settings.muteKeys }
                     'deafen' { Send-Keys $script:settings.deafenKeys }
                     'message' { Send-Message ([string]$m.params.text) }
-                    default { throw 'Unbekannte Aktion' }
+                    default { throw (T 'Unbekannte Aktion' 'Unknown action') }
                 }
                 Send @{ type = 'result'; id = $m.id; ok = $true }
             }
@@ -114,7 +116,7 @@ while ($true) {
         $line = $pending.Result
         if ($null -eq $line) { break }
         try { Invoke-Message (ConvertFrom-Json $line) }
-        catch { Send @{ type = 'log'; message = "Fehler: $($_.Exception.Message)" } }
+        catch { Send @{ type = 'log'; message = (T "Fehler: $($_.Exception.Message)" "Error: $($_.Exception.Message)") } }
         $pending = $stdin.ReadLineAsync()
     }
 }

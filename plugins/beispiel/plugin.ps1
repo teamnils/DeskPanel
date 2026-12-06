@@ -2,6 +2,8 @@
 # Protocol: one JSON object per line on stdin and stdout. See PLUGINS.md.
 # Save .ps1 files as UTF-8 WITH BOM, or Windows PowerShell 5.1 garbles non-ASCII text.
 $ErrorActionPreference = 'Stop'
+$script:german = $env:DESKPANEL_LANG -eq 'de'
+function T([string]$de, [string]$en) { if ($script:german) { $de } else { $en } }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
@@ -23,13 +25,13 @@ function Send-Page {
     # Pages and widgets are addressed by their id from plugin.json.
     foreach ($view in @($script:open.Keys)) {
         Send @{ type = 'data'; page = $view; data = @{
-                name = $script:name; count = $script:count; last = $script:last; time = (Get-Date -Format 'HH:mm:ss') } }
+                name = $script:name; count = $script:count; last = $script:last; time = (Get-Date -Format 'HH:mm:ss'); lang = $env:DESKPANEL_LANG } }
     }
 }
 
 function Send-States {
     $text = ''
-    if ($script:on) { $text = 'AN' }
+    if ($script:on) { $text = (T 'AN' 'ON') }
     foreach ($b in $script:buttons) {
         if ($b.action -eq 'gruss') { Send @{ type = 'state'; button = $b.button; active = $script:on; text = $text } }
     }
@@ -57,7 +59,7 @@ function Invoke-Message($m) {
             if ($m.settings.name) { $script:name = [string]$m.settings.name }
             Send @{ type = 'ready' }
             # Shown in the editor, e.g. "connected" or what is missing.
-            Send @{ type = 'status'; ok = $true; message = "Bereit, Hallo $($script:name)" }
+            Send @{ type = 'status'; ok = $true; message = (T "Bereit, Hallo $($script:name)" "Ready, hello $($script:name)") }
         }
         'buttons' {
             $script:buttons = @($m.buttons | Where-Object { $_ })
@@ -71,9 +73,9 @@ function Invoke-Message($m) {
         'event' {
             # Needs "events".
             if ($m.event -eq 'battery') { $script:battery = "$($m.level) %"; Send-Looks }
-            if ($m.event -eq 'page') { Send @{ type = 'log'; message = "Seite: $($m.name)" } }
+            if ($m.event -eq 'page') { Send @{ type = 'log'; message = (T "Seite: $($m.name)" "Page: $($m.name)") } }
         }
-        'denied' { Send @{ type = 'log'; message = "abgelehnt: $($m.command) ($($m.reason))" } }
+        'denied' { Send @{ type = 'log'; message = (T "abgelehnt: $($m.command) ($($m.reason))" "denied: $($m.command) ($($m.reason))") } }
         'action' {
             if ($m.action -eq 'seite') {
                 # Needs "pages". Works with macropad page ids or names, and our own pages.
@@ -85,7 +87,7 @@ function Invoke-Message($m) {
                 return
             }
             if ($m.action -ne 'gruss') {
-                Send @{ type = 'result'; id = $m.id; ok = $false; error = 'Unbekannte Aktion' }
+                Send @{ type = 'result'; id = $m.id; ok = $false; error = (T 'Unbekannte Aktion' 'Unknown action') }
                 return
             }
             $word = 'Hallo'
@@ -93,7 +95,7 @@ function Invoke-Message($m) {
             $script:count++
             $script:on = -not $script:on
             $script:last = "$word, $($script:name)!"
-            Send @{ type = 'log'; message = "gruss Nummer $($script:count)" }
+            Send @{ type = 'log'; message = (T "Gruß Nummer $($script:count)" "Greeting number $($script:count)") }
             Send @{ type = 'result'; id = $m.id; ok = $true }
             Send-States
             Send-Page
@@ -117,7 +119,7 @@ while ($true) {
         $line = $pending.Result
         if ($null -eq $line) { break }   # the agent closed the connection: exit
         try { Invoke-Message (ConvertFrom-Json $line) }
-        catch { Send @{ type = 'log'; message = "Fehler: $($_.Exception.Message)" } }
+        catch { Send @{ type = 'log'; message = (T "Fehler: $($_.Exception.Message)" "Error: $($_.Exception.Message)") } }
         $pending = $stdin.ReadLineAsync()
     }
     if ((Get-Date) -ge $nextTick) {

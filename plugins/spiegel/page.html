@@ -13,20 +13,32 @@
   button:active { background: #272b30; }
   button.on { background: #3ddc97; color: #06100b; font-weight: 600; }
 </style>
-<div id="view"><div id="note">Warte auf das Bild …</div><img id="frame" alt="" hidden></div>
+<div id="view"><div id="note">&nbsp;</div><img id="frame" alt="" hidden></div>
 <div id="bar">
-  <button type="button" id="screen">Haupt</button>
-  <button type="button" id="virtual">Virtuell</button>
-  <button type="button" id="next">Fenster ▸</button>
-  <button type="button" id="touch">Touch aus</button>
+  <button type="button" id="screen">&nbsp;</button>
+  <button type="button" id="virtual">&nbsp;</button>
+  <button type="button" id="next">&nbsp;</button>
+  <button type="button" id="touch">&nbsp;</button>
 </div>
 <script>
   var view = document.getElementById('view');
   var frame = document.getElementById('frame');
   var note = document.getElementById('note');
   var touchOn = false;
+  // The plugin sends its language (d.lang); until the first data arrives the phone's language is used.
+  var german = /^de/i.test(navigator.language || '');
+  var tx = function (de, en) { return german ? de : en; };
+  function labels() {
+    document.getElementById('screen').textContent = tx('Haupt', 'Main');
+    document.getElementById('virtual').textContent = tx('Virtuell', 'Virtual');
+    document.getElementById('next').textContent = tx('Fenster ▸', 'Window ▸');
+    document.getElementById('touch').textContent = touchOn ? tx('Touch an', 'Touch on') : tx('Touch aus', 'Touch off');
+  }
+  note.textContent = tx('Warte auf das Bild …', 'Waiting for the picture …');
+  labels();
 
   DeskPlugin.onData(function (d) {
+    if (d.lang) german = d.lang === 'de';
     if (d.jpg) frame.src = 'data:image/jpeg;base64,' + d.jpg;
     frame.hidden = !d.jpg;
     note.hidden = Boolean(d.jpg);
@@ -36,7 +48,7 @@
     view.classList.toggle('on', touchOn);
     var button = document.getElementById('touch');
     button.classList.toggle('on', touchOn);
-    button.textContent = touchOn ? 'Touch an' : 'Touch aus';
+    labels();
   });
   ['screen', 'virtual', 'next', 'touch'].forEach(function (id) {
     document.getElementById(id).onclick = function () { DeskPlugin.action(id); };

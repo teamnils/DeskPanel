@@ -5,6 +5,8 @@
 # Touch is off by default and off again whenever the page is left. DeskPanel's own windows
 # (the editor shows PIN, tokens and pairing codes) are blacked out and never receive input.
 $ErrorActionPreference = 'Stop'
+$script:german = $env:DESKPANEL_LANG -eq 'de'
+function T([string]$de, [string]$en) { if ($script:german) { $de } else { $en } }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
@@ -160,12 +162,12 @@ function Hide-Secrets($graphics, $area, $areas) {
 function Get-Picture {
     $script:problem = ''
     if ($script:source -eq 'window') {
-        if (-not [Desk]::IsWindow($script:window)) { $script:problem = 'Das Fenster wurde geschlossen.'; return $null }
-        if ([Desk]::IsIconic($script:window)) { $script:problem = 'Das Fenster ist minimiert.'; return $null }
+        if (-not [Desk]::IsWindow($script:window)) { $script:problem = (T 'Das Fenster wurde geschlossen.' 'The window was closed.'); return $null }
+        if ([Desk]::IsIconic($script:window)) { $script:problem = (T 'Das Fenster ist minimiert.' 'The window is minimized.'); return $null }
         $r = New-Object Desk+Rect
         $null = [Desk]::GetWindowRect($script:window, [ref]$r)
         $width = $r.Right - $r.Left; $height = $r.Bottom - $r.Top
-        if ($width -lt 8 -or $height -lt 8) { $script:problem = 'Fenster nicht lesbar.'; return $null }
+        if ($width -lt 8 -or $height -lt 8) { $script:problem = (T 'Fenster nicht lesbar.' 'Window not readable.'); return $null }
         $picture = New-Object System.Drawing.Bitmap($width, $height)
         $graphics = [System.Drawing.Graphics]::FromImage($picture)
         $dc = $graphics.GetHdc()
@@ -176,7 +178,7 @@ function Get-Picture {
         return $picture
     }
     $screen = Get-Screen $script:source
-    if (-not $screen) { $script:problem = 'Kein virtueller Bildschirm vorhanden.'; return $null }
+    if (-not $screen) { $script:problem = (T 'Kein virtueller Bildschirm vorhanden.' 'No virtual display available.'); return $null }
     $bounds = $screen.Bounds
     $picture = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
     $graphics = [System.Drawing.Graphics]::FromImage($picture)
@@ -217,7 +219,7 @@ function ConvertTo-Jpeg($picture) {
 }
 
 function Send-Frame {
-    $data = @{ touch = $script:touch }
+    $data = @{ touch = $script:touch; lang = $env:DESKPANEL_LANG }
     try {
         $picture = Get-Picture
         if ($picture) {
@@ -226,7 +228,7 @@ function Send-Frame {
         }
         else { $data.note = $script:problem; $script:area = $null }
     }
-    catch { $data.note = 'Gerade kein Bild (PC gesperrt oder UAC-Abfrage?).'; $script:area = $null }
+    catch { $data.note = (T 'Gerade kein Bild (PC gesperrt oder UAC-Abfrage?).' 'No image right now (PC locked or UAC prompt?).'); $script:area = $null }
     Send @{ type = 'data'; page = 'main'; data = $data }
 }
 
@@ -318,7 +320,7 @@ try {
             $line = $pending.Result
             if ($null -eq $line) { break }
             try { Invoke-Message (ConvertFrom-Json $line) }
-            catch { Send @{ type = 'log'; message = "Fehler: $($_.Exception.Message)" } }
+            catch { Send @{ type = 'log'; message = (T "Fehler: $($_.Exception.Message)" "Error: $($_.Exception.Message)") } }
             $pending = $stdin.ReadLineAsync()
         }
         # A lost "up" must not leave the mouse button pressed.

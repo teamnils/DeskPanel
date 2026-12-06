@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "id": "spiegel",
-  "name": "Bildschirm spiegeln",
+  "name": { "de": "Bildschirm spiegeln", "en": "Screen mirroring" },
   "version": "1.1.0",
   "icon": "monitor",
   "run": { "file": "plugin.ps1" },
   "settings": [
-    { "key": "source", "type": "select", "label": "Quelle beim Öffnen", "default": "auto",
+    { "key": "source", "type": "select", "label": { "de": "Quelle beim Öffnen", "en": "Source when opening" }, "default": "auto",
       "options": [
-        { "value": "auto", "label": "Virtueller Bildschirm, sonst Hauptbildschirm" },
-        { "value": "primary", "label": "Hauptbildschirm" }
+        { "value": "auto", "label": { "de": "Virtueller Bildschirm, sonst Hauptbildschirm", "en": "Virtual display, else main display" } },
+        { "value": "primary", "label": { "de": "Hauptbildschirm", "en": "Main display" } }
       ] },
-    { "key": "window", "type": "text", "label": "Stattdessen Fenster zeigen, dessen Titel das enthält" },
-    { "key": "fps", "type": "number", "label": "Bilder pro Sekunde (1–15)", "default": 10 }
+    { "key": "window", "type": "text", "label": { "de": "Stattdessen Fenster zeigen, dessen Titel das enthält", "en": "Show a window instead whose title contains" } },
+    { "key": "fps", "type": "number", "label": { "de": "Bilder pro Sekunde (1–15)", "en": "Frames per second (1–15)" }, "default": 10 }
   ],
   "actions": [
-    { "id": "screen", "name": "Hauptbildschirm zeigen", "icon": "monitor" },
-    { "id": "virtual", "name": "Virtuellen Bildschirm zeigen", "icon": "monitor-down" },
-    { "id": "next", "name": "Nächstes Fenster zeigen", "icon": "app-window" },
-    { "id": "touch", "name": "Touch an/aus", "icon": "pointer" }
+    { "id": "screen", "name": { "de": "Hauptbildschirm zeigen", "en": "Show main display" }, "icon": "monitor" },
+    { "id": "virtual", "name": { "de": "Virtuellen Bildschirm zeigen", "en": "Show virtual display" }, "icon": "monitor-down" },
+    { "id": "next", "name": { "de": "Nächstes Fenster zeigen", "en": "Show next window" }, "icon": "app-window" },
+    { "id": "touch", "name": { "de": "Touch an/aus", "en": "Touch on/off" }, "icon": "pointer" }
   ],
   "pages": [
-    { "id": "main", "name": "Bildschirm", "file": "page.html", "actions": [ "screen", "virtual", "next", "touch" ], "input": true }
+    { "id": "main", "name": { "de": "Bildschirm", "en": "Screen" }, "file": "page.html", "actions": [ "screen", "virtual", "next", "touch" ], "input": true }
   ]
 }

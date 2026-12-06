@@ -1,27 +1,27 @@
 {
   "schema": 1,
   "id": "beispiel",
-  "name": "Beispiel",
+  "name": { "de": "Beispiel", "en": "Example" },
   "version": "1.2.0",
   "icon": "puzzle",
   "run": { "file": "plugin.ps1" },
   "settings": [
-    { "key": "name", "type": "text", "label": "Dein Name", "default": "Welt" }
+    { "key": "name", "type": "text", "label": { "de": "Dein Name", "en": "Your name" }, "default": "Welt" }
   ],
   "actions": [
     {
       "id": "gruss",
-      "name": "Grüßen (an/aus)",
+      "name": { "de": "Grüßen (an/aus)", "en": "Greet (on/off)" },
       "icon": "hand",
-      "fields": [ { "key": "text", "type": "text", "label": "Grußwort", "default": "Hallo" } ],
+      "fields": [ { "key": "text", "type": "text", "label": { "de": "Grußwort", "en": "Greeting" }, "default": "Hallo" } ],
       "state": true
     },
-    { "id": "seite", "name": "Beispiel-Seite zeigen", "icon": "puzzle" }
+    { "id": "seite", "name": { "de": "Beispiel-Seite zeigen", "en": "Show example page" }, "icon": "puzzle" }
   ],
   "pages": [
-    { "id": "main", "name": "Beispiel", "file": "page.html", "actions": [ "gruss" ] }
+    { "id": "main", "name": { "de": "Beispiel", "en": "Example" }, "file": "page.html", "actions": [ "gruss" ] }
   ],
   "widgets": [
-    { "id": "status", "name": "Gruß-Zähler", "file": "widget.html", "w": 4, "h": 2, "actions": [ "gruss" ] }
+    { "id": "status", "name": { "de": "Gruß-Zähler", "en": "Greeting counter" }, "file": "widget.html", "w": 4, "h": 2, "actions": [ "gruss" ] }
   ]
 }

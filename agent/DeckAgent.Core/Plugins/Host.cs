@@ -42,6 +42,8 @@ internal static class Lines
             StandardInputEncoding = Utf8,
             StandardOutputEncoding = Utf8,
         };
+        // Plugins read the language to answer in it (see PLUGINS.md).
+        info.Environment["DESKPANEL_LANG"] = Lang.Current;
         foreach (var argument in spec.Args) info.ArgumentList.Add(argument);
         return info;
     }
