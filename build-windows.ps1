@@ -1,0 +1,39 @@
+# Builds the Windows setup: dist\DeskPanel-Setup-<version>.exe  (needs the .NET SDK and Inno Setup 6)
+#   .\build-windows.ps1 [-Apk path\to\DeskPanel.apk] [-BuildApk -Signing C:\path\signing.properties] [-Version 1.8]
+param(
+    [string]$Version,
+    [string]$Apk,                 # phone app to ship inside the setup (served by the agent at /app)
+    [switch]$BuildApk,            # build it first with Gradle (needs the Android SDK and your signing properties)
+    [string]$Signing,             # signing.properties for the release build (keep it outside the repository)
+    [switch]$SkipPublish
+)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$dist = Join-Path $root 'dist'
+$agent = Join-Path $dist 'agent'
+if (-not $Version) {
+    $Version = (Select-String -Path (Join-Path $root 'android\app\build.gradle.kts') -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+}
+if ($BuildApk) {
+    if (-not $Signing) { throw '-BuildApk needs -Signing <signing.properties>' }
+    Push-Location (Join-Path $root 'android')
+    try { & .\gradlew.bat :app:assembleRelease "-Pdeskpanel.signing=$($Signing -replace '\\','/')"; if ($LASTEXITCODE) { throw 'gradle failed' } } finally { Pop-Location }
+    $Apk = Join-Path $root 'android\app\build\outputs\apk\release\app-release.apk'
+}
+if (-not $SkipPublish) {
+    Remove-Item $agent -Recurse -Force -ErrorAction SilentlyContinue
+    dotnet publish (Join-Path $root 'agent\DeckAgent') -c Release -r win-x64 --self-contained -p:DebugType=none -p:DebugSymbols=false -o $agent --nologo -v q
+    if ($LASTEXITCODE) { throw 'dotnet publish failed' }
+}
+if ($Apk) { Copy-Item $Apk (Join-Path $agent 'DeskPanel.apk') -Force }
+if (-not (Test-Path (Join-Path $agent 'DeskPanel.apk'))) { Write-Warning 'No DeskPanel.apk in the setup: the phone app download in the editor will not work. Pass -Apk.' }
+
+$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source }
+if (-not $iscc) { throw 'Inno Setup 6 not found. Install it: winget install JRSoftware.InnoSetup' }
+& $iscc "/DAppVersion=$Version" "/DSourceDir=$agent" "/DOutDir=$dist" (Join-Path $root 'installer\deskpanel.iss')
+if ($LASTEXITCODE) { throw 'Inno Setup failed' }
+
+$setup = Join-Path $dist "DeskPanel-Setup-$Version.exe"
+Get-FileHash $setup -Algorithm SHA256 | ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) }
