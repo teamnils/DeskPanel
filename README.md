@@ -35,7 +35,7 @@ This is a hobby project made for one PC and one phone. Please read this before y
 | PC agent | automated tests on Windows 11; earlier versions installed and used on one PC |
 | OBS and Discord plugins | tested against stand-ins, not confirmed with the real programs |
 | Phone UI layout | browser checks at 640×320 up to 823×411 CSS pixels |
-| `uninstall.ps1` | only run with `-WhatIf` |
+| `uninstall-deskpanel.ps1` and the setup's uninstaller | run for real on Windows 11 (custom folder, upgrade, uninstall) |
 | Autostart and CPU temperature after a PC reboot | not verified |
 | Other phones, other Android versions, Windows 10 | not tested |
 
