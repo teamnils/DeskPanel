@@ -1,4 +1,4 @@
-; DeskPanel setup (Inno Setup 6). Built by build-windows.ps1:
+﻿; DeskPanel setup (Inno Setup 6). Built by build-windows.ps1:
 ;   ISCC.exe /DAppVersion=1.8 /DSourceDir=<dist\agent> /DOutDir=<dist> installer\deskpanel.iss
 #ifndef AppVersion
   #define AppVersion "0.0"
@@ -58,14 +58,14 @@ english.LaunchApp=Start DeskPanel now
 english.KeepData=Keep your settings and plugins (config.json, plugins, logs)?%n%nYes keeps them, No deletes them.
 english.SetupFailed=The setup could not finish its configuration (see %TEMP%\DeskPanel-setup.log). DeskPanel may not start automatically.
 english.UserModeNote=Installed for your user only: the CPU temperature sensors and the firewall rule are not available. Windows may ask once to allow the network.
-german.TaskIcons=Verknuepfungen:
-german.TaskDesktop=Verknuepfung auf dem Desktop erstellen
-german.TaskStartMenu=Im Startmenue anzeigen
+german.TaskIcons=Verknüpfungen:
+german.TaskDesktop=Verknüpfung auf dem Desktop erstellen
+german.TaskStartMenu=Im Startmenü anzeigen
 german.TaskAutostart=DeskPanel mit Windows starten
 german.LaunchApp=DeskPanel jetzt starten
-german.KeepData=Einstellungen und Plugins behalten (config.json, Plugins, Logs)?%n%nJa behaelt sie, Nein loescht sie.
+german.KeepData=Einstellungen und Plugins behalten (config.json, Plugins, Logs)?%n%nJa behält sie, Nein löscht sie.
 german.SetupFailed=Die Einrichtung konnte nicht abgeschlossen werden (siehe %TEMP%\DeskPanel-setup.log). DeskPanel startet eventuell nicht automatisch.
-german.UserModeNote=Nur fuer dein Benutzerkonto installiert: CPU-Temperatursensoren und die Firewall-Regel fehlen. Windows fragt evtl. einmal nach der Netzwerkfreigabe.
+german.UserModeNote=Nur für dein Benutzerkonto installiert: CPU-Temperatursensoren und die Firewall-Regel fehlen. Windows fragt evtl. einmal nach der Netzwerkfreigabe.
 
 [Tasks]
 Name: "startmenu"; Description: "{cm:TaskStartMenu}"; GroupDescription: "{cm:TaskIcons}"
