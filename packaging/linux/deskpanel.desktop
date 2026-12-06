@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DeskPanel
+Comment=Use a phone as a control panel for this PC
+Comment[de]=Das Handy als Bedienfeld für diesen PC
+Exec=deskpanel
+Icon=deskpanel
+Terminal=false
+Categories=Utility;
+StartupNotify=false

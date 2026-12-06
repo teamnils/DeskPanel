@@ -1,0 +1,11 @@
+#!/bin/sh
+# AppImage entry point: tells a first-time user what happens, then starts the agent.
+HERE="$(dirname "$(readlink -f "$0")")"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/deskpanel"
+if [ ! -d "$CONFIG" ] && command -v notify-send >/dev/null 2>&1; then
+    case "${LANG:-en}" in
+        de*) notify-send "DeskPanel" "Der Editor öffnet sich im Browser. Dort PIN setzen und das Handy koppeln." ;;
+        *)   notify-send "DeskPanel" "The editor opens in your browser. Set a PIN there and pair your phone." ;;
+    esac
+fi
+exec "$HERE/usr/bin/deskpanel" "$@"
