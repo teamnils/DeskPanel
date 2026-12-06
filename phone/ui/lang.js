@@ -83,14 +83,21 @@
 
   var KEY = 'deskpanel.lang';
 
+  // The app keeps the choice natively: WebView storage is switched off there, so localStorage alone loses it.
   function setting() {
+    try {
+      var stored = window.DeskNative && window.DeskNative.language && window.DeskNative.language();
+      if (stored === "auto" || stored === "de" || stored === "en") return stored;
+    } catch (e) { /* no bridge */ }
     try { var saved = window.localStorage.getItem(KEY); if (saved === 'de' || saved === 'en') return saved; } catch (e) { /* no storage */ }
     return 'auto';
   }
 
   function resolve(value) {
     if (value === 'de' || value === 'en') return value;
-    return /^de/i.test(navigator.language || '') ? 'de' : 'en';
+    var system = navigator.language || '';
+    try { if (window.DeskNative && window.DeskNative.systemLanguage) system = window.DeskNative.systemLanguage() || system; } catch (e) { /* no bridge */ }
+    return /^de/i.test(system) ? 'de' : 'en';
   }
 
   var language = resolve(setting());

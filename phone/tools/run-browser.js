@@ -16,7 +16,7 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'deskpanel-browser-'));
   const child = spawn(browser, [
     '--headless', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--disable-extensions', '--disable-background-networking', '--disable-component-update',
+    '--no-first-run', `--lang=${process.env.DESKPANEL_TEST_LANG || 'de'}`, '--disable-extensions', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--hide-scrollbars',
     '--proxy-server=127.0.0.1:9', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     '--proxy-bypass-list=127.0.0.1', 'about:blank',

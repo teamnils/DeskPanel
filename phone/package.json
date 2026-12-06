@@ -4,7 +4,7 @@
   "description": "Checks and local preview for the phone UI. Nothing here is bundled into the APK except ui/.",
   "scripts": {
     "preview": "node preview/serve.js",
-    "check": "node tools/check.js"
+    "check": "node tools/check.js && node tools/lang-test.js"
   },
   "browserslist": [
     "chrome 79"

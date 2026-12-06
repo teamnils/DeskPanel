@@ -972,8 +972,8 @@
     pairing.appendChild(pairButton);
     pairing.appendChild(pairStatus);
     fields.appendChild(pairing);
-    var languageLabel = el('label', null, t('Sprache'));
     var languageSelect = el('select');
+    languageSelect.setAttribute('aria-label', t('Sprache'));
     [['auto', t('Automatisch')], ['de', 'Deutsch'], ['en', 'English']].forEach(function (entry) {
       var option = el('option', null, entry[1]);
       option.value = entry[0];
@@ -985,8 +985,6 @@
       window.DeskLang.choose(languageSelect.value);
       window.location.reload();
     });
-    languageLabel.appendChild(languageSelect);
-    fields.appendChild(languageLabel);
     field('chefUrl', t('Server-URL (optional)'), s.chefUrl, 'url', 'https://…/panel.json');
     field('chefToken', t('Server-Token'), '', 'password', s.hasChefToken ? t('gespeichert (leer = behalten)') : '');
 
@@ -1004,7 +1002,11 @@
       closeOverlay();
     }));
 
-    box.appendChild(el('h2', null, t('Einstellungen')));
+    // The language sits beside the title: one more field row would push the buttons off a 640x320 screen.
+    var head = el('div', 'head');
+    head.appendChild(el('h2', null, t('Einstellungen')));
+    head.appendChild(languageSelect);
+    box.appendChild(head);
     box.appendChild(fields);
     var hint = el('p', 'hint', t('Die PIN änderst du im Editor am PC.'));
     updateLine = el('span', 'status');

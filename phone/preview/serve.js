@@ -22,6 +22,7 @@ const files = {
   '/preview/config.mock.json': path.join(__dirname, 'config.mock.json'),
   '/ui/ui.css': path.join(ui, 'ui.css'),
   '/ui/ui.js': path.join(ui, 'ui.js'),
+  '/ui/lang.js': path.join(ui, 'lang.js'),
 };
 for (const name of fs.readdirSync(path.join(ui, 'fonts')).filter((f) => f.endsWith('.woff2'))) {
   files['/ui/fonts/' + name] = path.join(ui, 'fonts', name);
