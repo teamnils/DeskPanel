@@ -17,10 +17,10 @@
   <a href="https://github.com/teamnils/DeskPanel/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/teamnils/DeskPanel"></a>
   <a href="https://github.com/teamnils/DeskPanel/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/teamnils/DeskPanel/total"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/teamnils/DeskPanel"></a>
-  <img alt="Platforms: Windows and Android" src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-blue">
+  <img alt="Platforms: Windows and Android" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-blue">
 </p>
 
-<!-- No CI badge: the repo has no GitHub Actions workflow. Linux is not in the platform badge until a Linux release exists. -->
+<!-- No CI badge: the repo has no GitHub Actions workflow. -->
 
 Clock, load and (optionally) weather, appointments and server status on the left of the phone, a macro pad
 on the right.
@@ -36,8 +36,36 @@ The files are not code-signed (no paid certificate, this is a hobby project), so
 release notes:
 
 ```powershell
-Get-FileHash .\DeskPanel-1.8-windows.zip -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-1.8.1.exe -Algorithm SHA256
 ```
+
+| File (release v1.8.1) | SHA-256 |
+|---|---|
+| `DeskPanel-Setup-1.8.1.exe` (Windows setup, install location and options, uninstaller included) | `0954927e377ecf0044421bc1ea359c09b2ba346d839667a91f0f598fcd44f76e` |
+| `DeskPanel-1.8.1-x86_64.AppImage` (Linux) | `10a32c732805fd85dc1deef4aa167862e2ad2ee1978b0886122d6b6ab7032c9a` |
+
+On Linux, download `SHA256SUMS.txt` next to the AppImage and run `sha256sum -c SHA256SUMS.txt --ignore-missing`.
+The phone app is `DeskPanel-1.8.apk` of release v1.8; its hash is in those release notes.
+
+### Linux
+
+The Linux version is the same agent without a tray icon, and **less tested than the Windows one**
+(see below). The SmartScreen note above is Windows only; on Linux the AppImage just needs to be executable.
+
+```bash
+chmod +x DeskPanel-1.8.1-x86_64.AppImage
+./DeskPanel-1.8.1-x86_64.AppImage            # starts the agent, prints the editor link, opens your browser
+./DeskPanel-1.8.1-x86_64.AppImage --autostart on     # start at login (~/.config/autostart/deskpanel.desktop)
+```
+
+Needs `xdotool` (keys, text), `wmctrl` (raise windows) and `pactl` (volume, microphone) for the matching buttons;
+keyboard buttons work on X11 only. The configuration lives in `~/.config/deskpanel`. Windows-only for now: virtual
+display, screen mirroring with touch, icons taken from programs and custom icon images, CPU temperature, GPU values.
+If AppImages do not start (no FUSE), use `--appimage-extract-and-run`.
+
+**Uninstall on Linux:** the AppImage needs no installation, so delete the file. To also remove the configuration
+and the autostart entry first, run `./DeskPanel-1.8.1-x86_64.AppImage --uninstall` (add `--yes` to skip the
+question), which deletes `~/.config/deskpanel` and `~/.config/autostart/deskpanel.desktop`.
 
 | PC values and muted microphone | Plugin widget | Settings |
 |---|---|---|
@@ -71,6 +99,7 @@ This is a hobby project made for one PC and one phone. Please read this before y
 | Phone UI layout | browser checks at 640×320 up to 823×411 CSS pixels |
 | `uninstall-deskpanel.ps1` and the setup's uninstaller | run for real on Windows 11 (custom folder, upgrade, uninstall) |
 | Autostart and CPU temperature after a PC reboot | not verified |
+| Linux AppImage | built and started under WSL (Ubuntu 24.04): editor answers, plugins copied, autostart entry and `--uninstall` work; platform helpers covered by unit tests. Not tested on a real desktop, Wayland, audio, or window actions |
 | Other phones, other Android versions, Windows 10 | not tested |
 
 ## Requirements
