@@ -1,3 +1,5 @@
+<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a></p>
+
 <!-- LOGO: none in the repo yet. Add e.g. <img src="docs/logo.png" width="96"> above the title. -->
 <h1 align="center">DeskPanel</h1>
 
@@ -36,16 +38,17 @@ The files are not code-signed (no paid certificate, this is a hobby project), so
 release notes:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-1.8.1.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-1.9.0.exe -Algorithm SHA256
 ```
 
-| File (release v1.8.1) | SHA-256 |
+| File (release v1.9.0) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-1.8.1.exe` (Windows setup, install location and options, uninstaller included) | `0954927e377ecf0044421bc1ea359c09b2ba346d839667a91f0f598fcd44f76e` |
-| `DeskPanel-1.8.1-x86_64.AppImage` (Linux) | `10a32c732805fd85dc1deef4aa167862e2ad2ee1978b0886122d6b6ab7032c9a` |
+| `DeskPanel-Setup-1.9.0.exe` (Windows setup, install location and options, uninstaller included) | `9458428f7c89e95c66073c3c49ffe52b0b17f8d83925a73bc5c11128ff82a71e` |
+| `DeskPanel-1.9.0-x86_64.AppImage` (Linux) | `632900a5505448b9388eca8e61843f42c5dfb9f397ce91d030a14531fc4bc842` |
+| `DeskPanel-1.9.0.apk` (Android app, English and German) | `ca6c5147b809e86208345f24517ed1beaa262e3f68f0deef9d2b43a6bbd47098` |
 
-On Linux, download `SHA256SUMS.txt` next to the AppImage and run `sha256sum -c SHA256SUMS.txt --ignore-missing`.
-The phone app is `DeskPanel-1.8.apk` of release v1.8; its hash is in those release notes.
+All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download it next to the AppImage and run
+`sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 ### Linux
 
@@ -53,9 +56,9 @@ The Linux version is the same agent without a tray icon, and **less tested than 
 (see below). The SmartScreen note above is Windows only; on Linux the AppImage just needs to be executable.
 
 ```bash
-chmod +x DeskPanel-1.8.1-x86_64.AppImage
-./DeskPanel-1.8.1-x86_64.AppImage            # starts the agent, prints the editor link, opens your browser
-./DeskPanel-1.8.1-x86_64.AppImage --autostart on     # start at login (~/.config/autostart/deskpanel.desktop)
+chmod +x DeskPanel-1.9.0-x86_64.AppImage
+./DeskPanel-1.9.0-x86_64.AppImage            # starts the agent, prints the editor link, opens your browser
+./DeskPanel-1.9.0-x86_64.AppImage --autostart on     # start at login (~/.config/autostart/deskpanel.desktop)
 ```
 
 Needs `xdotool` (keys, text), `wmctrl` (raise windows) and `pactl` (volume, microphone) for the matching buttons;
@@ -64,7 +67,7 @@ display, screen mirroring with touch, icons taken from programs and custom icon 
 If AppImages do not start (no FUSE), use `--appimage-extract-and-run`.
 
 **Uninstall on Linux:** the AppImage needs no installation, so delete the file. To also remove the configuration
-and the autostart entry first, run `./DeskPanel-1.8.1-x86_64.AppImage --uninstall` (add `--yes` to skip the
+and the autostart entry first, run `./DeskPanel-1.9.0-x86_64.AppImage --uninstall` (add `--yes` to skip the
 question), which deletes `~/.config/deskpanel` and `~/.config/autostart/deskpanel.desktop`.
 
 | PC values and muted microphone | Plugin widget | Settings |
@@ -73,8 +76,26 @@ question), which deletes `~/.config/deskpanel` and `~/.config/autostart/deskpane
 
 *The screenshots come from the browser preview with invented data.*
 
-**The user interface of the app and the PC editor is German.** This README names the German labels so
-you can find them.
+**The app and the PC editor speak English and German.** They follow the system language (German for German
+systems, English for everything else). To switch: *Language* in the editor settings (PC) and in the phone
+settings (tap the clock 5 times → PIN → *Settings*). The PC changes at once; the phone reloads its page. This README quotes the
+German labels with the English ones in brackets or in this table:
+
+| German | English |
+|---|---|
+| Editor öffnen | Open editor |
+| Speichern / Verwerfen | Save / Discard |
+| Kopplung starten | Start pairing |
+| Token neu erzeugen | Regenerate token |
+| Plugins verwalten / Plugins neu laden | Manage plugins / Reload plugins |
+| Aktiv | Active |
+| Einstellungen | Settings |
+| Koppeln | Pair |
+| App aktualisieren | Update app |
+| Neu koppeln | Pair again |
+| Testen | Test |
+
+Plugins can translate their own names and labels, see [PLUGINS.md](PLUGINS.md).
 
 - Macro pad with pages and folders: hotkeys, media keys, volume, microphone mute with live state, start or
   toggle programs, open URLs, type text, run commands, multi-step actions
@@ -99,6 +120,7 @@ This is a hobby project made for one PC and one phone. Please read this before y
 | Phone UI layout | browser checks at 640×320 up to 823×411 CSS pixels |
 | `uninstall-deskpanel.ps1` and the setup's uninstaller | run for real on Windows 11 (custom folder, upgrade, uninstall) |
 | Autostart and CPU temperature after a PC reboot | not verified |
+| English and German texts | all PC and phone texts come from translation tables checked by unit tests; the PC app was run in both languages and switched at run time. Phone layout in English: string lengths compared only, not looked at on a screen or on the phone |
 | Linux AppImage | built and started under WSL (Ubuntu 24.04): editor answers, plugins copied, autostart entry and `--uninstall` work; platform helpers covered by unit tests. Not tested on a real desktop, Wayland, audio, or window actions |
 | Other phones, other Android versions, Windows 10 | not tested |
 
@@ -161,7 +183,7 @@ The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 4. When the app asks for **device administrator**, allow it if you want the display to switch off when the
    PC is off. The app only uses "lock screen".
 
-You can also download `DeskPanel-1.8.apk` from the release page.
+You can also download `DeskPanel-1.9.0.apk` from the release page.
 
 ### Phone settings
 
