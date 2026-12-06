@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="admin_why">DeskPanel schaltet damit das Display aus, wenn dein PC aus ist. Mehr darf die App damit nicht: keine Daten lesen, nichts löschen, kein Passwort ändern. Vor dem Deinstallieren hier wieder abschalten.</string>
+    <string name="admin_why">DeskPanel uses this to turn the display off when your PC is off. It cannot do anything else with it: no reading data, no deleting, no changing the password. Turn it off here again before uninstalling.</string>
+    <string name="running">DeskPanel is running</string>
+    <string name="update_loading">Loading from the PC …</string>
+    <string name="update_pc_offline">PC offline.</string>
+    <string name="update_failed">Update failed.</string>
+    <string name="update_not_deskpanel">This is not DeskPanel.</string>
+    <string name="update_current">The app is up to date.</string>
+    <string name="update_confirm">Please confirm the installation.</string>
 </resources>

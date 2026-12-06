@@ -172,6 +172,7 @@ class MainActivity : Activity() {
             }
             "openLauncher" -> openLauncher()
             "saveSettings" -> Panel.saveSettings(m)
+            "setLanguage" -> Panel.setLanguage(m)
             "pair" -> Panel.pair(m)
             "closeApp" -> closeApp()
             "requestAdmin" -> requestAdmin()
@@ -338,7 +339,7 @@ class MainActivity : Activity() {
         startActivity(
             Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, ComponentName(this, PanelAdmin::class.java))
-                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_why)),
+                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, Texts.get(this, R.string.admin_why)),
         )
     }
 

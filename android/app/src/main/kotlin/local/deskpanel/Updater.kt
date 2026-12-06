@@ -24,8 +24,8 @@ object Updater {
         val current = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
         @Suppress("DEPRECATION")
         val offered = info?.versionCode ?: 0
-        if (info?.packageName != context.packageName) return "Das ist nicht DeskPanel."
-        if (offered <= current) return "Die App ist aktuell."
+        if (info?.packageName != context.packageName) return Texts.get(context, R.string.update_not_deskpanel)
+        if (offered <= current) return Texts.get(context, R.string.update_current)
 
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -41,7 +41,7 @@ object Updater {
             )
             session.commit(status.intentSender)
         }
-        return "Bitte die Installation bestätigen."
+        return Texts.get(context, R.string.update_confirm)
     }
 }
 

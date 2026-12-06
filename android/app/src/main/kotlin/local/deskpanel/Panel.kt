@@ -78,7 +78,7 @@ object Panel {
     /** Asked for in the PIN protected settings; the file comes over the authenticated connection. */
     fun requestUpdate() {
         download = null
-        updateStatus(if (agent?.send(message("update")) == true) "Lade vom PC …" else "PC offline.")
+        updateStatus(Texts.get(app, if (agent?.send(message("update")) == true) R.string.update_loading else R.string.update_pc_offline))
     }
 
     private fun onUpdate(json: JSONObject) {
@@ -97,7 +97,7 @@ object Panel {
             } catch (e: Exception) {
                 download = null
                 Log.w(TAG, "update failed", e)
-                updateStatus("Update fehlgeschlagen.")
+                updateStatus(Texts.get(app, R.string.update_failed))
             }
         }
     }
@@ -455,6 +455,12 @@ object Panel {
     }
 
     /* ---------- settings and pairing ---------- */
+
+    /** The panel UI keeps the choice itself; this copy is for the texts written in Kotlin. */
+    fun setLanguage(json: JSONObject) {
+        val value = json.optString("language")
+        if (value == "auto" || value == "de" || value == "en") store.language = value
+    }
 
     fun saveSettings(json: JSONObject) {
         store.agentHost = json.optString("agentHost").trim()

@@ -23,6 +23,8 @@
   var toastTimer = null;
   var gesture = null;
 
+  var t = window.DeskLang.t;
+
   function post(message) {
     if (window.DeskNative) window.DeskNative.post(JSON.stringify(message));
   }
@@ -64,7 +66,7 @@
     if (key === shownMinute) return;
     shownMinute = key;
     $('clock').textContent = time;
-    $('date').textContent = now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('date').textContent = now.toLocaleDateString(DeskLang.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
     renderEvents();
   }
 
@@ -72,17 +74,17 @@
   function weatherKind(code, day) {
     var sun = day === false ? 'moon' : 'sun';
     var partly = day === false ? 'cloud-moon' : 'cloud-sun';
-    if (code === 0) return ['Klar', sun];
-    if (code === 1) return ['Meist klar', sun];
-    if (code === 2) return ['Teils bewölkt', partly];
-    if (code === 3) return ['Bedeckt', 'cloud'];
-    if (code === 45 || code === 48) return ['Nebel', 'cloud-fog'];
-    if (code >= 51 && code <= 57) return ['Nieselregen', 'cloud-drizzle'];
-    if (code >= 61 && code <= 67) return ['Regen', 'cloud-rain'];
-    if (code >= 71 && code <= 77) return ['Schnee', 'cloud-snow'];
-    if (code >= 80 && code <= 82) return ['Schauer', 'cloud-rain'];
-    if (code === 85 || code === 86) return ['Schneeschauer', 'cloud-snow'];
-    if (code >= 95 && code <= 99) return ['Gewitter', 'cloud-lightning'];
+    if (code === 0) return [t('Klar'), sun];
+    if (code === 1) return [t('Meist klar'), sun];
+    if (code === 2) return [t('Teils bewölkt'), partly];
+    if (code === 3) return [t('Bedeckt'), 'cloud'];
+    if (code === 45 || code === 48) return [t('Nebel'), 'cloud-fog'];
+    if (code >= 51 && code <= 57) return [t('Nieselregen'), 'cloud-drizzle'];
+    if (code >= 61 && code <= 67) return [t('Regen'), 'cloud-rain'];
+    if (code >= 71 && code <= 77) return [t('Schnee'), 'cloud-snow'];
+    if (code >= 80 && code <= 82) return [t('Schauer'), 'cloud-rain'];
+    if (code === 85 || code === 86) return [t('Schneeschauer'), 'cloud-snow'];
+    if (code >= 95 && code <= 99) return [t('Gewitter'), 'cloud-lightning'];
     return ['', 'cloud'];
   }
 
@@ -92,7 +94,7 @@
     clear(box);
     box.className = state.link.server === 'offline' ? 'stale' : '';
     if (!w) {
-      box.appendChild(el('span', 'empty', state.panel ? 'Keine Wetterdaten' : 'Wetter …'));
+      box.appendChild(el('span', 'empty', state.panel ? t('Keine Wetterdaten') : t('Wetter …')));
       return;
     }
     var kind = weatherKind(w.code, w.is_day);
@@ -100,7 +102,7 @@
     box.appendChild(el('span', 'temp', isNumber(w.temp) ? round(w.temp) + '°' : '–'));
     var more = el('span', 'more');
     more.appendChild(el('div', null, kind[0]));
-    if (isNumber(w.min) && isNumber(w.max)) more.appendChild(el('div', null, round(w.min) + '° bis ' + round(w.max) + '°'));
+    if (isNumber(w.min) && isNumber(w.max)) more.appendChild(el('div', null, t('{0}° bis {1}°', round(w.min), round(w.max))));
     box.appendChild(more);
   }
 
@@ -131,11 +133,11 @@
     list.className = state.link.server === 'offline' ? 'stale' : '';
     var calendar = state.panel && state.panel.calendar;
     if (!Array.isArray(calendar)) {
-      list.appendChild(el('li', 'empty', state.panel ? 'Kein Kalender' : ''));
+      list.appendChild(el('li', 'empty', state.panel ? t('Kein Kalender') : ''));
       return;
     }
     var events = upcoming(calendar);
-    if (!events.length) list.appendChild(el('li', 'empty', 'Keine Termine'));
+    if (!events.length) list.appendChild(el('li', 'empty', t('Keine Termine')));
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     events.forEach(function (e) {
@@ -144,11 +146,11 @@
       var when;
       var what = e.title;
       if (distance <= 0) {
-        when = e.allDay ? 'Heute' : clockText(e.date);
+        when = e.allDay ? t('Heute') : clockText(e.date);
       } else {
         // Short, to leave room for the title: weekday within a week, date after that.
-        when = distance === 1 ? 'Morgen'
-          : distance < 7 ? e.date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')
+        when = distance === 1 ? t('Morgen')
+          : distance < 7 ? e.date.toLocaleDateString(DeskLang.locale(), { weekday: 'short' }).replace('.', '')
             : e.date.getDate() + '.' + (e.date.getMonth() + 1) + '.';
         if (!e.allDay) what = clockText(e.date) + ' ' + what;
       }
@@ -203,7 +205,7 @@
     });
     var services = state.panel && state.panel.services;
     var known = services && isNumber(services.online) && isNumber(services.total);
-    rows.appendChild(row('Dienste', null, known ? services.online + ' / ' + services.total : '–', known && services.online < services.total));
+    rows.appendChild(row(t('Dienste'), null, known ? services.online + ' / ' + services.total : '–', known && services.online < services.total));
   }
 
   // The status server is optional: without a URL, weather, calendar and the server card disappear.
@@ -249,16 +251,16 @@
 
     if (link === 'offline') {
       note.className = 'warn';
-      note.textContent = name + ' offline' + (server && state.fetchedAt ? ' · Stand ' + clockText(new Date(state.fetchedAt)) : '');
+      note.textContent = t('{0} offline', name) + (server && state.fetchedAt ? t(' · Stand {0}', clockText(new Date(state.fetchedAt))) : '');
     } else if (link === 'connecting') {
-      note.textContent = 'Verbinde …';
+      note.textContent = t('Verbinde …');
     } else if (server) {
       var services = state.panel && state.panel.services;
       var down = services && Array.isArray(services.list)
         ? services.list.filter(function (x) { return x && x.up === false; }).map(function (x) { return x.name; }) : [];
       if (down.length) {
         note.className = 'warn';
-        note.textContent = 'Ausgefallen: ' + down.join(', ');
+        note.textContent = t('Ausgefallen: {0}', down.join(', '));
       }
     }
     // The PC tab has one row more and uses the note's line for it.
@@ -356,7 +358,7 @@
       var muted = state.mic[button.id];
       if (muted === true || muted === false) {
         node.className += muted ? ' muted' : ' live';
-        node.appendChild(el('span', 'sub', muted ? 'STUMM' : 'AN'));
+        node.appendChild(el('span', 'sub', muted ? t('STUMM') : t('AN')));
       }
     }
     return node;
@@ -384,7 +386,7 @@
     clear(badge);
     if (pc !== 'online') {
       if (pc === 'offline') badge.appendChild(icon('wifi-off'));
-      var label = state.link.unauthorized ? 'Neu koppeln' : pc === 'offline' ? 'PC offline' : 'Verbinde …';
+      var label = state.link.unauthorized ? t('Neu koppeln') : pc === 'offline' ? t('PC offline') : t('Verbinde …');
       badge.appendChild(document.createTextNode(label));
     }
 
@@ -392,7 +394,7 @@
     clear(keep);
     keep.setAttribute('aria-pressed', String(state.keep));
     keep.appendChild(icon(state.keep ? 'lightbulb' : 'lightbulb-off'));
-    keep.appendChild(document.createTextNode('Bildschirm anlassen'));
+    keep.appendChild(document.createTextNode(t('Bildschirm anlassen')));
   }
 
   function renderPad() {
@@ -413,8 +415,8 @@
       grid.style.gridTemplateColumns = '';
       grid.style.gridTemplateRows = '';
       var notice = el('div', 'notice');
-      notice.appendChild(el('div', null, 'Noch nicht gekoppelt.'));
-      notice.appendChild(el('div', null, 'Tippe 5× oben links, um die Einstellungen zu öffnen.'));
+      notice.appendChild(el('div', null, t('Noch nicht gekoppelt.')));
+      notice.appendChild(el('div', null, t('Tippe 5× oben links, um die Einstellungen zu öffnen.')));
       grid.appendChild(notice);
       return;
     }
@@ -423,7 +425,7 @@
       grid.className = '';
       grid.style.gridTemplateColumns = '';
       grid.style.gridTemplateRows = '';
-      grid.appendChild(el('div', 'notice', state.link.pc === 'online' ? 'Lädt …' : 'PC offline'));
+      grid.appendChild(el('div', 'notice', state.link.pc === 'online' ? t('Lädt …') : t('PC offline')));
       syncPluginView();
       return;
     }
@@ -437,7 +439,7 @@
       if (button.pos >= cols * rows) return;
       var node;
       if (button.widget) {
-        node = el('div', 'widget', state.link.pc === 'online' ? '' : 'Widget: PC offline');
+        node = el('div', 'widget', state.link.pc === 'online' ? '' : t('Widget: PC offline'));
         node.dataset.id = button.id;
         node.dataset.widget = button.widget;
       } else {
@@ -541,7 +543,7 @@
     }
     var page = findPage(id);
     if (!page) {
-      if (String(id).indexOf('plugin:') === 0) toast('Plugin-Seite nicht verfügbar');
+      if (String(id).indexOf('plugin:') === 0) toast(t('Plugin-Seite nicht verfügbar'));
       return;
     }
     if (page.folder) {
@@ -587,7 +589,7 @@
   function showPluginPage(message) {
     if (!pluginView || pluginView.page !== message.page) return;
     if (!message.html) {
-      toast(message.error || 'Plugin-Seite nicht verfügbar');
+      toast(message.error || t('Plugin-Seite nicht verfügbar'));
       return;
     }
     // A page that takes touches itself is only left by a swipe that starts at the edge.
@@ -692,13 +694,13 @@
     var button = page && page.buttons.filter(function (b) { return b.id === id; })[0];
     if (!button) return;
     if (button.target) { state.autoPage = null; openPage(button.target); return; }
-    if (state.link.pc !== 'online') { toast('PC offline: nichts ausgeführt'); return; }
+    if (state.link.pc !== 'online') { toast(t('PC offline: nichts ausgeführt')); return; }
     var number = ++seq;
     // Generous: multi actions may contain pauses.
     pending.set(number, setTimeout(function () {
       pending.delete(number);
       flash(id, 'failed');
-      toast('Keine Antwort vom PC');
+      toast(t('Keine Antwort vom PC'));
     }, 15000));
     post({ type: 'press', id: id, seq: number });
   }
@@ -708,7 +710,7 @@
     clearTimeout(pending.get(message.seq));
     pending.delete(message.seq);
     flash(message.id, message.ok ? 'ok' : 'failed');
-    if (!message.ok) toast(message.error || 'Aktion fehlgeschlagen');
+    if (!message.ok) toast(message.error || t('Aktion fehlgeschlagen'));
   }
 
   /* Press feedback starts on touch down; the press itself is sent on release,
@@ -848,7 +850,7 @@
     function press(key) {
       showOverlayTimeout();
       if (Date.now() < lockedUntil) {
-        message.textContent = 'Gesperrt, bitte kurz warten';
+        message.textContent = t('Gesperrt, bitte kurz warten');
         return;
       }
       if (key === 'delete') typed = typed.slice(0, -1);
@@ -863,11 +865,11 @@
       }
       typed = '';
       wrongTries++;
-      message.textContent = 'Falsche PIN';
+      message.textContent = t('Falsche PIN');
       if (wrongTries >= 5) {
         wrongTries = 0;
         lockedUntil = Date.now() + 30000;
-        message.textContent = '30 Sekunden gesperrt';
+        message.textContent = t('30 Sekunden gesperrt');
       }
       box.classList.remove('shake');
       void box.offsetWidth;
@@ -887,12 +889,12 @@
       node.dataset.key = key;
       if (key.length > 1) {
         node.appendChild(icon(key === 'cancel' ? 'x' : 'delete'));
-        node.setAttribute('aria-label', key === 'cancel' ? 'Abbrechen' : 'Löschen');
+        node.setAttribute('aria-label', key === 'cancel' ? t('Abbrechen') : t('Löschen'));
       }
       keys.appendChild(node);
     });
 
-    left.appendChild(el('h2', null, 'PIN eingeben'));
+    left.appendChild(el('h2', null, t('PIN eingeben')));
     left.appendChild(marks);
     left.appendChild(message);
     box.appendChild(left);
@@ -905,18 +907,18 @@
     var box = el('div', 'menu');
     var choices = el('div', 'choices');
     [
-      ['house', 'Android-Launcher', function () { closeOverlay(); post({ type: 'openLauncher' }); }],
-      ['settings', 'Einstellungen', showSettings],
-      ['power', 'App schließen', function () { post({ type: 'closeApp' }); }],
+      ['house', t('Android-Launcher'), function () { closeOverlay(); post({ type: 'openLauncher' }); }],
+      ['settings', t('Einstellungen'), showSettings],
+      ['power', t('App schließen'), function () { post({ type: 'closeApp' }); }],
     ].forEach(function (entry) {
       var node = button('', null, entry[2]);
       node.appendChild(icon(entry[0]));
       node.appendChild(document.createTextNode(entry[1]));
       choices.appendChild(node);
     });
-    box.appendChild(el('h2', null, 'Menü'));
+    box.appendChild(el('h2', null, t('Menü')));
     box.appendChild(choices);
-    box.appendChild(button('plain', 'Zurück zum Panel', closeOverlay));
+    box.appendChild(button('plain', t('Zurück zum Panel'), closeOverlay));
     showOverlay(box, 30000);
   }
 
@@ -924,12 +926,12 @@
   var updateLine = null;
   var pairButton = null;
   var pairErrors = {
-    not_found: 'PC nicht gefunden. Adresse eintragen.',
-    unreachable: 'PC nicht erreichbar.',
-    closed: 'Am PC erst „Kopplung starten“.',
-    no_pin: 'Am PC erst eine PIN setzen.',
-    wrong_code: 'Falscher Code.',
-    bad_server: 'Gegenstelle ist nicht dein PC.',
+    not_found: t('PC nicht gefunden. Adresse eintragen.'),
+    unreachable: t('PC nicht erreichbar.'),
+    closed: t('Am PC erst „Kopplung starten“.'),
+    no_pin: t('Am PC erst eine PIN setzen.'),
+    wrong_code: t('Falscher Code.'),
+    bad_server: t('Gegenstelle ist nicht dein PC.'),
   };
 
   function showPairStatus(text) { if (pairStatus) pairStatus.textContent = text; }
@@ -953,16 +955,16 @@
       inputs[key] = input;
     }
 
-    field('agentHost', 'PC-Adresse', s.agentHost, 'text', 'leer = automatisch suchen');
-    field('agentPort', 'PC-Port', s.agentPort || 8765, 'number');
-    field('code', 'Kopplungs-Code', '', 'tel', s.hasAgentToken ? 'gekoppelt (neu: Code vom PC)' : '6 Ziffern aus dem PC-Editor');
+    field('agentHost', t('PC-Adresse'), s.agentHost, 'text', t('leer = automatisch suchen'));
+    field('agentPort', t('PC-Port'), s.agentPort || 8765, 'number');
+    field('code', t('Kopplungs-Code'), '', 'tel', s.hasAgentToken ? t('gekoppelt (neu: Code vom PC)') : t('6 Ziffern aus dem PC-Editor'));
     inputs.code.maxLength = 6;
     var pairing = el('div', 'pairing');
-    pairButton = button('plain', 'Koppeln', function () {
+    pairButton = button('plain', t('Koppeln'), function () {
       var code = inputs.code.value.trim();
-      if (!/^\d{6}$/.test(code)) { showPairStatus('Der Code hat 6 Ziffern.'); return; }
+      if (!/^\d{6}$/.test(code)) { showPairStatus(t('Der Code hat 6 Ziffern.')); return; }
       pairButton.disabled = true;
-      showPairStatus('Kopple …');
+      showPairStatus(t('Kopple …'));
       post({ type: 'pair', host: inputs.agentHost.value.trim(), port: Number(inputs.agentPort.value) || 8765, code: code });
     });
     pairStatus = el('span', 'status');
@@ -970,12 +972,27 @@
     pairing.appendChild(pairButton);
     pairing.appendChild(pairStatus);
     fields.appendChild(pairing);
-    field('chefUrl', 'Server-URL (optional)', s.chefUrl, 'url', 'https://…/panel.json');
-    field('chefToken', 'Server-Token', '', 'password', s.hasChefToken ? 'gespeichert (leer = behalten)' : '');
+    var languageLabel = el('label', null, t('Sprache'));
+    var languageSelect = el('select');
+    [['auto', t('Automatisch')], ['de', 'Deutsch'], ['en', 'English']].forEach(function (entry) {
+      var option = el('option', null, entry[1]);
+      option.value = entry[0];
+      languageSelect.appendChild(option);
+    });
+    languageSelect.value = window.DeskLang.setting();
+    // Applied by reloading: the PC sends the layout again as soon as the page says it is ready.
+    languageSelect.addEventListener('change', function () {
+      window.DeskLang.choose(languageSelect.value);
+      window.location.reload();
+    });
+    languageLabel.appendChild(languageSelect);
+    fields.appendChild(languageLabel);
+    field('chefUrl', t('Server-URL (optional)'), s.chefUrl, 'url', 'https://…/panel.json');
+    field('chefToken', t('Server-Token'), '', 'password', s.hasChefToken ? t('gespeichert (leer = behalten)') : '');
 
     var actions = el('div', 'actions');
-    actions.appendChild(button('plain', 'Abbrechen', closeOverlay));
-    actions.appendChild(button('plain primary', 'Speichern', function () {
+    actions.appendChild(button('plain', t('Abbrechen'), closeOverlay));
+    actions.appendChild(button('plain primary', t('Speichern'), function () {
       var message = {
         type: 'saveSettings',
         agentHost: inputs.agentHost.value.trim(),
@@ -987,12 +1004,12 @@
       closeOverlay();
     }));
 
-    box.appendChild(el('h2', null, 'Einstellungen'));
+    box.appendChild(el('h2', null, t('Einstellungen')));
     box.appendChild(fields);
-    var hint = el('p', 'hint', 'Die PIN änderst du im Editor am PC.');
+    var hint = el('p', 'hint', t('Die PIN änderst du im Editor am PC.'));
     updateLine = el('span', 'status');
     updateLine.setAttribute('role', 'status');
-    var update = button('plain update', 'App aktualisieren', function () {
+    var update = button('plain update', t('App aktualisieren'), function () {
       updateLine.textContent = '';
       post({ type: 'update' });
     });
@@ -1002,7 +1019,7 @@
     line.appendChild(hint);
     if (s.adminActive === false) {
       // Android shows its own dialog with the explanation.
-      line.appendChild(button('plain admin', 'Display-Automatik erlauben', function () {
+      line.appendChild(button('plain admin', t('Display-Automatik erlauben'), function () {
         closeOverlay();
         post({ type: 'requestAdmin' });
       }));
@@ -1095,7 +1112,7 @@
       scheduleWidgets();
     },
     updateStatus: function (m) { if (updateLine) updateLine.textContent = m.text || ''; },
-    pageError: function (m) { toast(m.error || 'Aktion fehlgeschlagen'); },
+    pageError: function (m) { toast(m.error || t('Aktion fehlgeschlagen')); },
     icon: function (m) {
       state.icons[m.ref] = 'data:image/png;base64,' + m.png;
       renderPad();
@@ -1108,10 +1125,10 @@
     pairResult: function (m) {
       if (pairButton) pairButton.disabled = false;
       if (m.ok) {
-        showPairStatus('Gekoppelt.');
+        showPairStatus(t('Gekoppelt.'));
         setTimeout(closeOverlay, 1200);
       } else {
-        showPairStatus(pairErrors[m.error] || 'Kopplung fehlgeschlagen.');
+        showPairStatus(pairErrors[m.error] || t('Kopplung fehlgeschlagen.'));
       }
     },
     // The native side detected the long press itself.
@@ -1145,7 +1162,7 @@
     $('hotspot').addEventListener(type, endHold);
   });
   $('back').appendChild(icon('arrow-left'));
-  $('back').appendChild(document.createTextNode('Zurück'));
+  $('back').appendChild(document.createTextNode(t('Zurück')));
   $('back').addEventListener('click', goBack);
   $('keep').addEventListener('click', function () {
     state.keep = !state.keep;
@@ -1165,5 +1182,7 @@
   renderWeather();
   renderLoad();
   renderPad();
+  // Native texts (notifications, update messages) follow the same choice.
+  post({ type: 'setLanguage', language: window.DeskLang.setting() });
   post({ type: 'ready' });
 })();

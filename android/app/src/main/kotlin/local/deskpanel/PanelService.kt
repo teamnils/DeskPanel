@@ -16,10 +16,10 @@ class PanelService : Service() {
     override fun onCreate() {
         super.onCreate()
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "DeskPanel läuft", NotificationManager.IMPORTANCE_MIN))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, Texts.get(this, R.string.running), NotificationManager.IMPORTANCE_MIN))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("DeskPanel läuft")
+            .setContentTitle(Texts.get(this, R.string.running))
             .setSmallIcon(R.drawable.ic_status)
             .setContentIntent(open)
             .setOngoing(true)

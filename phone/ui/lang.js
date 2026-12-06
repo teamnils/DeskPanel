@@ -1,0 +1,122 @@
+/* DeskPanel phone texts. German is the key, English the translation (the same idea as the PC side).
+   t('Text') or t('Text {0}', value). The choice is kept in localStorage: "auto" follows the phone, or "de" / "en".
+   ES2019 only: runs in Android System WebView 79. */
+(function () {
+  'use strict';
+
+  var EN = {
+    'Klar': 'Clear',
+    'Meist klar': 'Mostly clear',
+    'Teils bewölkt': 'Partly cloudy',
+    'Bedeckt': 'Overcast',
+    'Nebel': 'Fog',
+    'Nieselregen': 'Drizzle',
+    'Regen': 'Rain',
+    'Schnee': 'Snow',
+    'Schauer': 'Showers',
+    'Schneeschauer': 'Snow showers',
+    'Gewitter': 'Thunderstorm',
+    'Keine Wetterdaten': 'No weather data',
+    'Wetter …': 'Weather …',
+    '{0}° bis {1}°': '{0}° to {1}°',
+    'Kein Kalender': 'No calendar',
+    'Keine Termine': 'No events',
+    'Heute': 'Today',
+    'Morgen': 'Tomorrow',
+    'Dienste': 'Services',
+    '{0} offline': '{0} offline',
+    ' · Stand {0}': ' · as of {0}',
+    'Verbinde …': 'Connecting …',
+    'Ausgefallen: {0}': 'Down: {0}',
+    'STUMM': 'MUTED',
+    'AN': 'ON',
+    'Neu koppeln': 'Pair again',
+    'PC offline': 'PC offline',
+    'Bildschirm anlassen': 'Keep screen on',
+    'Noch nicht gekoppelt.': 'Not paired yet.',
+    'Tippe 5× oben links, um die Einstellungen zu öffnen.': 'Tap 5× at the top left to open settings.',
+    'Lädt …': 'Loading …',
+    'Widget: PC offline': 'Widget: PC offline',
+    'Plugin-Seite nicht verfügbar': 'Plugin page not available',
+    'PC offline: nichts ausgeführt': 'PC offline: nothing ran',
+    'Keine Antwort vom PC': 'No answer from the PC',
+    'Aktion fehlgeschlagen': 'Action failed',
+    'Gesperrt, bitte kurz warten': 'Locked, please wait',
+    'Falsche PIN': 'Wrong PIN',
+    '30 Sekunden gesperrt': 'Locked for 30 seconds',
+    'Abbrechen': 'Cancel',
+    'Löschen': 'Delete',
+    'PIN eingeben': 'Enter PIN',
+    'Android-Launcher': 'Android launcher',
+    'Einstellungen': 'Settings',
+    'App schließen': 'Close app',
+    'Menü': 'Menu',
+    'Zurück zum Panel': 'Back to panel',
+    'PC nicht gefunden. Adresse eintragen.': 'PC not found. Enter the address.',
+    'PC nicht erreichbar.': 'PC not reachable.',
+    'Am PC erst „Kopplung starten“.': 'On the PC, start pairing first.',
+    'Am PC erst eine PIN setzen.': 'Set a PIN on the PC first.',
+    'Falscher Code.': 'Wrong code.',
+    'Gegenstelle ist nicht dein PC.': 'The other side is not your PC.',
+    'PC-Adresse': 'PC address',
+    'leer = automatisch suchen': 'empty = search automatically',
+    'PC-Port': 'PC port',
+    'Kopplungs-Code': 'Pairing code',
+    'gekoppelt (neu: Code vom PC)': 'paired (new: code from PC)',
+    '6 Ziffern aus dem PC-Editor': '6 digits from the PC editor',
+    'Koppeln': 'Pair',
+    'Der Code hat 6 Ziffern.': 'The code has 6 digits.',
+    'Kopple …': 'Pairing …',
+    'Server-URL (optional)': 'Server URL (optional)',
+    'Server-Token': 'Server token',
+    'gespeichert (leer = behalten)': 'saved (empty = keep)',
+    'Speichern': 'Save',
+    'Die PIN änderst du im Editor am PC.': 'Change the PIN in the editor on the PC.',
+    'App aktualisieren': 'Update app',
+    'Display-Automatik erlauben': 'Allow display control',
+    'Gekoppelt.': 'Paired.',
+    'Kopplung fehlgeschlagen.': 'Pairing failed.',
+    'Zurück': 'Back',
+    'Sprache': 'Language',
+    'Automatisch': 'Automatic',
+  };
+
+  var KEY = 'deskpanel.lang';
+
+  function setting() {
+    try { var saved = window.localStorage.getItem(KEY); if (saved === 'de' || saved === 'en') return saved; } catch (e) { /* no storage */ }
+    return 'auto';
+  }
+
+  function resolve(value) {
+    if (value === 'de' || value === 'en') return value;
+    return /^de/i.test(navigator.language || '') ? 'de' : 'en';
+  }
+
+  var language = resolve(setting());
+
+  function t(key) {
+    var text = key;
+    if (language !== 'de') {
+      text = Object.prototype.hasOwnProperty.call(EN, key) ? EN[key] : undefined;
+      // Never fall back to German silently: log it, and show the key only as the last resort.
+      if (text === undefined) { if (window.console) console.error('missing translation: ' + key); text = key; }
+    }
+    var args = arguments;
+    return text.replace(/\{(\d+)\}/g, function (m, i) { return args[+i + 1] === undefined ? m : args[+i + 1]; });
+  }
+
+  window.DeskLang = {
+    t: t,
+    language: function () { return language; },
+    setting: setting,
+    locale: function () { return language === 'de' ? 'de-DE' : 'en-GB'; },
+    /** Saves the choice; the caller reloads the page to apply it. */
+    choose: function (value) {
+      try { window.localStorage.setItem(KEY, value); } catch (e) { /* no storage */ }
+      if (window.DeskNative) window.DeskNative.post(JSON.stringify({ type: 'setLanguage', language: value }));
+    },
+    table: EN,
+  };
+  document.documentElement.lang = language;
+})();

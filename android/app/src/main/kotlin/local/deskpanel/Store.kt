@@ -25,6 +25,11 @@ class Store(context: Context) {
         get() = text("chefToken")
         set(value) = put("chefToken", value)
 
+    /** "auto" (the phone's language), "de" or "en": chosen in the panel settings, used for the native texts. */
+    var language: String
+        get() = text("language").ifEmpty { "auto" }
+        set(value) = put("language", value)
+
     /** The last non-empty PIN: the hidden exit must never end up without one. */
     var pin: String
         get() = text("pin")
