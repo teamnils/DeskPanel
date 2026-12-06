@@ -1,9 +1,43 @@
-# DeskPanel
+<!-- LOGO: none in the repo yet. Add e.g. <img src="docs/logo.png" width="96"> above the title. -->
+<h1 align="center">DeskPanel</h1>
 
-Turn an old Android phone into a desk panel for your Windows PC: clock, load and (optionally) weather,
-appointments and server status on the left, a macro pad on the right.
+<p align="center"><b>Turn an old Android phone into a macro pad and status panel for your PC.</b></p>
 
-![Main screen with clock, status column and macro pad](phone/preview/screenshots/01-main.png)
+<p align="center">
+  <a href="#download">Download</a> ·
+  <a href="#install-on-the-pc">Install</a> ·
+  <a href="#install-on-the-phone">Android app</a> ·
+  <a href="#plugins">Plugins</a> ·
+  <a href="#uninstall-on-the-pc">Uninstall</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#how-it-works">How it works</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/teamnils/DeskPanel/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/teamnils/DeskPanel"></a>
+  <a href="https://github.com/teamnils/DeskPanel/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/teamnils/DeskPanel/total"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/teamnils/DeskPanel"></a>
+  <img alt="Platforms: Windows and Android" src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-blue">
+</p>
+
+<!-- No CI badge: the repo has no GitHub Actions workflow. Linux is not in the platform badge until a Linux release exists. -->
+
+Clock, load and (optionally) weather, appointments and server status on the left of the phone, a macro pad
+on the right.
+
+<p align="center"><img alt="Main screen with clock, status column and macro pad" src="phone/preview/screenshots/01-main.png"></p>
+
+## Download
+
+Get the Windows files and `DeskPanel.apk` from the [latest release](https://github.com/teamnils/DeskPanel/releases/latest).
+The files are not code-signed (no paid certificate, this is a hobby project), so Windows SmartScreen may show
+*Windows protected your PC*: choose **More info → Run anyway**. The source code is public, and you can
+[build it yourself](#build-it-yourself). To check a download, compare its SHA-256 hash with the one in the
+release notes:
+
+```powershell
+Get-FileHash .\DeskPanel-1.8-windows.zip -Algorithm SHA256
+```
 
 | PC values and muted microphone | Plugin widget | Settings |
 |---|---|---|
@@ -187,6 +221,20 @@ works. The cable is not yet mounted in the final dock, and the push-out button i
 | PIN pad does not open | 5 taps on the clock, or hold it for 3 seconds |
 | App does not start after reboot | home app, app launch switches and battery optimisation |
 | In-app update says there is no valid update | the APK must be signed with the certificate the agent trusts, see [Build it yourself](#build-it-yourself) |
+| The phone cannot find the PC | Same Wi-Fi and same subnet? Router "client isolation" or a guest network blocks it. Enter the PC address under *Einstellungen*; the PC needs a private IPv4 address |
+| Windows Firewall prompt | Allow it for *Private* networks only. The installer already adds rules for TCP 8765 and UDP 8766 on the local subnet; if you denied the prompt, allow `DeckAgent.exe` under *Windows Security → Firewall → Allowed apps* |
+| "Windows protected your PC" (SmartScreen) | The files are not code-signed. **More info → Run anyway**, and compare the SHA-256 hash with the release notes (see [Download](#download)) |
+| USB or Wi-Fi? | The phone talks to the PC over the network, there is no USB protocol. USB tethering works if you enter the PC's address on that tethering network |
+
+## How it works
+
+- The **PC agent** (`DeckAgent`) runs in the tray. It serves the phone over WebSocket on TCP 8765, answers
+  discovery on UDP 8766, and serves the **editor** on `127.0.0.1:8767` (this PC only).
+- The **phone app** is a thin WebView that shows the panel. It finds the PC by discovery or by the address you
+  enter, pairs once with a PIN (see [Pairing](#pairing)), and then only sends button presses and receives state.
+- A button press runs on the PC: a hotkey, a program, a command, or a [plugin](#plugins) action. Plugins are
+  separate processes that talk to the agent in JSON lines.
+- Everything stays in your local network. There is no account and no cloud. Limits: [Security limits](#security-limits).
 
 ## Security limits
 
