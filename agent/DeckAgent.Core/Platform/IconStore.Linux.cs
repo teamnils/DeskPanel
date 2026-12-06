@@ -1,5 +1,6 @@
 #if !WINDOWS
 using System.Text.Json;
+using DeckAgent.Core;
 
 namespace DeckAgent.Core;
 
@@ -23,9 +24,9 @@ public sealed class IconStore(string dataDir)
 
     public string? ImagePath(string reference) => null;
 
-    public string AddImage(byte[] data) => throw Platform.Unsupported.Feature("Custom icon images");
+    public string AddImage(byte[] data) => throw Platform.Unsupported.Feature(Lang.T("Eigene Icon-Bilder"));
 
-    public string AddFromProgram(string path) => throw Platform.Unsupported.Feature("Icons from programs");
+    public string AddFromProgram(string path) => throw Platform.Unsupported.Feature(Lang.T("Icons aus Programmen"));
 
     private static byte[] ReadResource(string name)
     {

@@ -139,20 +139,20 @@ public sealed class PluginManager : IAsyncDisposable
 
     public async Task RunActionAsync(string plugin, string action, IReadOnlyDictionary<string, string>? values, CancellationToken ct)
     {
-        if (Running(plugin) is not { } instance) throw new InvalidOperationException($"Plugin „{plugin}“ ist nicht aktiv.");
-        if (FindAction(plugin, action) is null) throw new InvalidOperationException($"Plugin „{plugin}“ kennt „{action}“ nicht.");
+        if (Running(plugin) is not { } instance) throw new InvalidOperationException(Lang.F($"Plugin „{plugin}“ ist nicht aktiv."));
+        if (FindAction(plugin, action) is null) throw new InvalidOperationException(Lang.F($"Plugin „{plugin}“ kennt „{action}“ nicht."));
         var reply = await instance.RequestAsync(new JsonObject
         {
             ["type"] = "action", ["action"] = action, ["params"] = ToJson(values),
         }, ct);
         if (reply["ok"]?.GetValueKind() != JsonValueKind.True)
-            throw new InvalidOperationException(Clip(reply["error"]?.ToString(), 200) ?? "Plugin meldet einen Fehler.");
+            throw new InvalidOperationException(Clip(reply["error"]?.ToString(), 200) ?? Lang.T("Plugin meldet einen Fehler."));
     }
 
     /// <summary>Choices for a dynamic select field, e.g. the OBS scenes.</summary>
     public async Task<List<OptionSpec>> OptionsAsync(string plugin, string action, string field, CancellationToken ct)
     {
-        if (Running(plugin) is not { } instance) throw new InvalidOperationException("Plugin ist nicht aktiv.");
+        if (Running(plugin) is not { } instance) throw new InvalidOperationException(Lang.T("Plugin ist nicht aktiv."));
         var reply = await instance.RequestAsync(new JsonObject { ["type"] = "options", ["action"] = action, ["field"] = field }, ct);
         return (reply["options"] as JsonArray ?? []).Take(500)
             .Select(o => new OptionSpec { Value = o?["value"]?.ToString() ?? "", Label = o?["label"]?.ToString() ?? o?["value"]?.ToString() ?? "" })
@@ -231,7 +231,7 @@ public sealed class PluginManager : IAsyncDisposable
     public Task RunPageActionAsync(string fullId, string action, CancellationToken ct)
     {
         if (FindView(fullId) is not { } found || !found.Actions.Contains(action))
-            throw new InvalidOperationException("Diese Seite darf diese Aktion nicht auslösen.");
+            throw new InvalidOperationException(Lang.T("Diese Seite darf diese Aktion nicht auslösen."));
         return RunActionAsync(found.Plugin.Id, action, null, ct);
     }
 
@@ -337,7 +337,7 @@ public sealed class PluginManager : IAsyncDisposable
         public Manifest? Manifest => manifest;
         public List<string> Errors => errors;
         public bool Enabled { get; private set; }
-        public string Status { get; private set; } = errors.Count > 0 ? "Fehler in plugin.json" : "Deaktiviert";
+        public string Status { get; private set; } = errors.Count > 0 ? Lang.T("Fehler in plugin.json") : Lang.T("Deaktiviert");
         public bool StatusOk { get; private set; }
         public ConcurrentDictionary<string, LiveState> States { get; } = new();
         public PluginControl Control { get; } = new();
@@ -381,7 +381,7 @@ public sealed class PluginManager : IAsyncDisposable
                 if (!enabled)
                 {
                     Cancel();
-                    Status = "Deaktiviert";
+                    Status = Lang.T("Deaktiviert");
                 }
                 else if (restart)
                 {
@@ -451,7 +451,7 @@ public sealed class PluginManager : IAsyncDisposable
                 string problem;
                 try { problem = await RunOnceAsync(stop); }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
-                catch (Exception e) { problem = e is OperationCanceledException ? "antwortet nicht" : e.Message; }
+                catch (Exception e) { problem = e is OperationCanceledException ? Lang.T("antwortet nicht") : e.Message; }
                 if (stop.IsCancellationRequested) break;
 
                 States.Clear();
@@ -459,7 +459,7 @@ public sealed class PluginManager : IAsyncDisposable
                 StatusOk = false;
                 // A plugin that ran for a while starts again quickly; one that keeps dying waits longer.
                 if (DateTime.UtcNow - started > MaxRestart) delay = owner._timeouts.FirstRestart;
-                Status = $"Fehler: {Clip(Scrub(problem), 200)} (neuer Versuch in {Math.Max(1, (int)delay.TotalSeconds)} s)";
+                Status = Lang.F($"Fehler: {Clip(Scrub(problem), 200)} (neuer Versuch in {Math.Max(1, (int)delay.TotalSeconds)} s)");
                 Log.Write($"plugin {id}: {Scrub(problem)}");
                 owner.StatesChanged?.Invoke();
                 try { await Task.Delay(delay, stop); }
@@ -480,13 +480,13 @@ public sealed class PluginManager : IAsyncDisposable
                 while (true)
                 {
                     var line = await channel.ReadLineAsync(session.Token);
-                    if (line is null) return "Plugin wurde beendet";
-                    if (line.Length > MaxLine) return "Nachricht ist zu groß";
+                    if (line is null) return Lang.T("Plugin wurde beendet");
+                    if (line.Length > MaxLine) return Lang.T("Nachricht ist zu groß");
                     if (Receive(line) == "ready")
                     {
                         session.CancelAfter(Timeout.InfiniteTimeSpan);
                         _ready.TrySetResult();
-                        (Status, StatusOk) = ("Läuft", true);
+                        (Status, StatusOk) = (Lang.T("Läuft"), true);
                         Log.Write($"plugin {id}: ready");
                         await SendPermissionsAsync();
                         await SendAsync(ButtonsMessage());
@@ -501,7 +501,7 @@ public sealed class PluginManager : IAsyncDisposable
                 // Requests from now on wait for the next start. Not replaced at start: a request may already wait.
                 if (_ready.Task.IsCompleted) _ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 foreach (var pending in _pending.Values)
-                    pending.TrySetException(new InvalidOperationException($"Plugin „{id}“ wurde beendet."));
+                    pending.TrySetException(new InvalidOperationException(Lang.F($"Plugin „{id}“ wurde beendet.")));
                 _pending.Clear();
             }
         }
@@ -513,7 +513,7 @@ public sealed class PluginManager : IAsyncDisposable
             string file;
             if (run.File is not null)
             {
-                file = Plugins.Manifest.Inside(folder, run.File) ?? throw new InvalidOperationException($"{run.File} fehlt");
+                file = Plugins.Manifest.Inside(folder, run.File) ?? throw new InvalidOperationException(Lang.F($"{run.File} fehlt"));
                 if (file.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
                 {
                     if (OperatingSystem.IsWindows())
@@ -566,7 +566,7 @@ public sealed class PluginManager : IAsyncDisposable
                     break;
                 case "status":
                     StatusOk = m["ok"]?.GetValueKind() != JsonValueKind.False;
-                    Status = Clip(Scrub(Text(m, "message")), 200) ?? "Läuft";
+                    Status = Clip(Scrub(Text(m, "message")), 200) ?? Lang.T("Läuft");
                     Log.Write($"plugin {id}: status ok={StatusOk} {Status}");
                     break;
                 case "log":
@@ -616,14 +616,14 @@ public sealed class PluginManager : IAsyncDisposable
         public async Task<JsonObject> RequestAsync(JsonObject message, CancellationToken ct)
         {
             try { await _ready.Task.WaitAsync(owner._timeouts.Request, ct); }
-            catch (TimeoutException) { throw new InvalidOperationException($"Plugin „{id}“ läuft nicht: {Status}"); }
+            catch (TimeoutException) { throw new InvalidOperationException(Lang.F($"Plugin „{id}“ läuft nicht: {Status}")); }
             var requestId = Interlocked.Increment(ref _nextId);
             var reply = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
             _pending[requestId] = reply;
             message["id"] = requestId;
             await SendAsync(message);
             try { return await reply.Task.WaitAsync(owner._timeouts.Request, ct); }
-            catch (TimeoutException) { throw new InvalidOperationException($"Plugin „{id}“ antwortet nicht."); }
+            catch (TimeoutException) { throw new InvalidOperationException(Lang.F($"Plugin „{id}“ antwortet nicht.")); }
             finally { _pending.TryRemove(requestId, out _); }
         }
     }

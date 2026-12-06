@@ -24,6 +24,7 @@ internal static class Program
         var dataDir = Option(args, "--data-dir")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeskPanel");
 
+        Lang.Init(dataDir);
         if (Option(args, "--selftest") is { } report) return SelfTest.Run(report);
 
         // Only one agent per desktop session, development copies included: two tray icons look alike.
@@ -76,7 +77,7 @@ internal static class Program
         catch (Exception e)
         {
             Log.Write($"fatal: {e}");
-            MessageBox.Show($"DeckAgent konnte nicht starten:\n{e.Message}", "DeskPanel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Lang.F($"DeckAgent konnte nicht starten:\n{e.Message}"), "DeskPanel", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -102,19 +103,32 @@ internal sealed class TrayContext : ApplicationContext
             catch (Exception e)
             {
                 Log.Write($"could not open the editor: {e.Message}");
-                MessageBox.Show($"Editor konnte nicht geöffnet werden:\n{e.Message}", "DeskPanel");
+                MessageBox.Show(Lang.F($"Editor konnte nicht geöffnet werden:\n{e.Message}"), "DeskPanel");
             }
         }
-        menu.Items.Add("Editor öffnen", null, (_, _) => OpenEditor());
+        var openItem = menu.Items.Add("", null, (_, _) => OpenEditor());
         // Opened through UserLauncher so the Explorer window is not elevated.
-        menu.Items.Add("Log-Ordner öffnen", null, (_, _) => UserLauncher.ShellOpen(Path.Combine(dataDir, "logs"), null));
-        menu.Items.Add("Beenden", null, (_, _) => ExitThread());
+        var logItem = menu.Items.Add("", null, (_, _) => UserLauncher.ShellOpen(Path.Combine(dataDir, "logs"), null));
+        var exitItem = menu.Items.Add("", null, (_, _) => ExitThread());
+        // The language can change while the agent runs (editor settings): the menu follows at once.
+        void Texts()
+        {
+            openItem.Text = Lang.T("Editor öffnen");
+            logItem.Text = Lang.T("Log-Ordner öffnen");
+            exitItem.Text = Lang.T("Beenden");
+        }
+        Texts();
+        _onLanguage = () => { if (menu.IsHandleCreated) menu.BeginInvoke(Texts); else Texts(); };
+        Lang.Changed += _onLanguage;
         _icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "DeskPanel DeckAgent", ContextMenuStrip = menu, Visible = true };
         _icon.DoubleClick += (_, _) => OpenEditor();
     }
 
+    private readonly Action _onLanguage;
+
     protected override void ExitThreadCore()
     {
+        Lang.Changed -= _onLanguage;
         _icon.Visible = false;
         _icon.Dispose();
         base.ExitThreadCore();

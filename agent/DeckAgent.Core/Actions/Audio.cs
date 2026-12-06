@@ -63,7 +63,7 @@ public static class Audio
     {
         using var enumerator = new MMDeviceEnumerator();
         using var device = Microphone(enumerator, id)
-            ?? throw new InvalidOperationException(string.IsNullOrEmpty(id) ? "Kein Mikrofon gefunden." : "Das gewählte Mikrofon ist nicht angeschlossen.");
+            ?? throw new InvalidOperationException(string.IsNullOrEmpty(id) ? Lang.T("Kein Mikrofon gefunden.") : Lang.T("Das gewählte Mikrofon ist nicht angeschlossen."));
         var muted = !device.AudioEndpointVolume.Mute;
         device.AudioEndpointVolume.Mute = muted;
         return muted;

@@ -45,18 +45,18 @@ public sealed partial class IconStore
 
     public string AddImage(byte[] data)
     {
-        if (data.Length is 0 or > MaxUploadBytes) throw new InvalidDataException("Bild ist leer oder größer als 2 MB.");
+        if (data.Length is 0 or > MaxUploadBytes) throw new InvalidDataException(Lang.T("Bild ist leer oder größer als 2 MB."));
         try
         {
             using var stream = new MemoryStream(data);
             using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
             if (source.Width > MaxSourcePixels || source.Height > MaxSourcePixels)
-                throw new InvalidDataException("Bild ist größer als 4096 Pixel.");
+                throw new InvalidDataException(Lang.T("Bild ist größer als 4096 Pixel."));
             return Store(source);
         }
         catch (ArgumentException)
         {
-            throw new InvalidDataException("Keine lesbare Bilddatei (PNG, JPG, GIF, BMP oder ICO).");
+            throw new InvalidDataException(Lang.T("Keine lesbare Bilddatei (PNG, JPG, GIF, BMP oder ICO)."));
         }
     }
 
@@ -72,9 +72,9 @@ public sealed partial class IconStore
         }
         // No network paths: touching one would send this account's credentials to that host.
         if (path.StartsWith(@"\\", StringComparison.Ordinal) || !File.Exists(path))
-            throw new InvalidDataException("Datei nicht gefunden (nur lokale Laufwerke).");
+            throw new InvalidDataException(Lang.T("Datei nicht gefunden (nur lokale Laufwerke)."));
         if (Path.GetExtension(path).ToLowerInvariant() is not (".exe" or ".lnk" or ".ico" or ".dll"))
-            throw new InvalidDataException("Icons gibt es nur aus .exe, .lnk, .ico oder .dll.");
+            throw new InvalidDataException(Lang.T("Icons gibt es nur aus .exe, .lnk, .ico oder .dll."));
 
         // Shell code can load third-party extensions: never run it inside the elevated agent.
         return Environment.IsPrivilegedProcess ? ExtractInHelper(path) : ExtractHere(path);
@@ -99,7 +99,7 @@ public sealed partial class IconStore
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
-        return result ?? throw new InvalidDataException($"Kein Icon lesbar: {failure?.Message}");
+        return result ?? throw new InvalidDataException(Lang.F($"Kein Icon lesbar: {failure?.Message}"));
     }
 
     private string ExtractInHelper(string path)
@@ -111,10 +111,10 @@ public sealed partial class IconStore
             if (!File.Exists(output)) continue;
             var png = File.ReadAllBytes(output);
             File.Delete(output);
-            if (png.Length == 0) throw new InvalidDataException("Kein Icon lesbar.");
+            if (png.Length == 0) throw new InvalidDataException(Lang.T("Kein Icon lesbar."));
             return AddImage(png); // checked and re-encoded like any upload
         }
-        throw new InvalidDataException("Icon konnte nicht gelesen werden (Zeitüberschreitung).");
+        throw new InvalidDataException(Lang.T("Icon konnte nicht gelesen werden (Zeitüberschreitung)."));
     }
 
     /// <summary>The helper side. Must run on an STA thread, without admin rights.</summary>

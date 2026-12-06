@@ -11,13 +11,15 @@ namespace DeckAgent.Linux;
 /// <summary>Headless Linux agent: the same server, editor and plugins as on Windows, no tray icon.</summary>
 internal static class Program
 {
-    private static readonly bool German = (Environment.GetEnvironmentVariable("LANG") ?? "").StartsWith("de", StringComparison.OrdinalIgnoreCase);
-    private static string T(string de, string en) => German ? de : en;
+    // Both languages sit next to each other here; the choice follows settings.json / the system language (see Lang).
+    private static string T(string de, string en) => Lang.Current == "de" ? de : en;
 
     private static async Task<int> Main(string[] args)
     {
-        if (args.Contains("--help") || args.Contains("-h")) return Help();
         var dataDir = Option(args, "--data-dir") ?? PlatformPaths.DataDir();
+        Lang.Init(dataDir);
+        if (Option(args, "--lang") is { } lang) { try { Lang.SetSetting(lang); } catch (ArgumentException) { Console.Error.WriteLine("--lang auto|de|en"); return 2; } }
+        if (args.Contains("--help") || args.Contains("-h")) return Help();
 
         if (Option(args, "--autostart") is { } mode) return SetAutostart(mode == "on");
         if (args.Contains("--uninstall")) return Uninstall(dataDir, args.Contains("--yes"));
@@ -83,8 +85,8 @@ internal static class Program
     private static int Help()
     {
         Console.WriteLine(T(
-            "deskpanel [--data-dir <ordner>] [--loopback] [--no-browser]\n  --autostart on|off   Autostart-Eintrag (~/.config/autostart/deskpanel.desktop)\n  --uninstall [--yes]  Autostart und Konfiguration (~/.config/deskpanel) entfernen",
-            "deskpanel [--data-dir <folder>] [--loopback] [--no-browser]\n  --autostart on|off   autostart entry (~/.config/autostart/deskpanel.desktop)\n  --uninstall [--yes]  remove autostart and configuration (~/.config/deskpanel)"));
+            "deskpanel [--data-dir <ordner>] [--loopback] [--no-browser] [--lang auto|de|en]\n  --autostart on|off   Autostart-Eintrag (~/.config/autostart/deskpanel.desktop)\n  --uninstall [--yes]  Autostart und Konfiguration (~/.config/deskpanel) entfernen",
+            "deskpanel [--data-dir <folder>] [--loopback] [--no-browser] [--lang auto|de|en]\n  --autostart on|off   autostart entry (~/.config/autostart/deskpanel.desktop)\n  --uninstall [--yes]  remove autostart and configuration (~/.config/deskpanel)"));
         return 0;
     }
 

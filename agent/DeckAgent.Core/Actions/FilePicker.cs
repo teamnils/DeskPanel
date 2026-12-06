@@ -45,7 +45,7 @@ public static class FilePicker
         owner.Activate();
         using var dialog = new OpenFileDialog
         {
-            Title = "Programm oder Datei wählen",
+            Title = Lang.T("Programm oder Datei wählen"),
             Filter = "Programme (*.exe;*.lnk;*.bat;*.cmd)|*.exe;*.lnk;*.bat;*.cmd|Alle Dateien (*.*)|*.*",
             DereferenceLinks = false,
         };

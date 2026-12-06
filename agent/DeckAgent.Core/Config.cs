@@ -77,21 +77,21 @@ public sealed class DeckConfig
             [
                 new Page
                 {
-                    Id = "main", Name = "Start", Cols = 4, Rows = 3,
+                    Id = "main", Name = Lang.T("Start"), Cols = 4, Rows = 3,
                     Buttons =
                     [
-                        B("mic", 0, "Mikro", "set:mic", new() { Type = ActionTypes.Mic }),
-                        B("prev", 1, "Zurück", "set:skip-back", new() { Type = ActionTypes.Media, Op = "prev" }),
-                        B("play", 2, "Play/Pause", "set:play", new() { Type = ActionTypes.Media, Op = "playpause" }),
-                        B("next", 3, "Weiter", "set:skip-forward", new() { Type = ActionTypes.Media, Op = "next" }),
-                        B("voldown", 4, "Leiser", "set:volume-1", new() { Type = ActionTypes.Volume, Op = "down" }),
-                        B("volup", 5, "Lauter", "set:volume-2", new() { Type = ActionTypes.Volume, Op = "up" }),
-                        B("mute", 6, "Stumm", "set:volume-x", new() { Type = ActionTypes.Volume, Op = "mute" }),
-                        B("lock", 7, "Sperren", "set:lock", new() { Type = ActionTypes.Lock }),
-                        B("taskmgr", 8, "Taskmanager", "set:activity", new() { Type = ActionTypes.Hotkey, Keys = "ctrl+shift+esc" }),
-                        B("browser", 9, "Browser", "set:globe", new() { Type = ActionTypes.Url, Url = "https://www.google.com" }),
-                        B("notepad", 10, "Editor", "set:file-text", new() { Type = ActionTypes.Launch, Path = OperatingSystem.IsWindows() ? "notepad.exe" : Platform.LinuxParsers.DefaultTextEditor(Platform.Tools.OnPath) }),
-                        B("test", 11, "Test", "set:check", new()
+                        B("mic", 0, Lang.T("Mikro"), "set:mic", new() { Type = ActionTypes.Mic }),
+                        B("prev", 1, Lang.T("Zurück"), "set:skip-back", new() { Type = ActionTypes.Media, Op = "prev" }),
+                        B("play", 2, Lang.T("Play/Pause"), "set:play", new() { Type = ActionTypes.Media, Op = "playpause" }),
+                        B("next", 3, Lang.T("Weiter"), "set:skip-forward", new() { Type = ActionTypes.Media, Op = "next" }),
+                        B("voldown", 4, Lang.T("Leiser"), "set:volume-1", new() { Type = ActionTypes.Volume, Op = "down" }),
+                        B("volup", 5, Lang.T("Lauter"), "set:volume-2", new() { Type = ActionTypes.Volume, Op = "up" }),
+                        B("mute", 6, Lang.T("Stumm"), "set:volume-x", new() { Type = ActionTypes.Volume, Op = "mute" }),
+                        B("lock", 7, Lang.T("Sperren"), "set:lock", new() { Type = ActionTypes.Lock }),
+                        B("taskmgr", 8, Lang.T("Taskmanager"), "set:activity", new() { Type = ActionTypes.Hotkey, Keys = "ctrl+shift+esc" }),
+                        B("browser", 9, Lang.T("Browser"), "set:globe", new() { Type = ActionTypes.Url, Url = "https://www.google.com" }),
+                        B("notepad", 10, Lang.T("Editor"), "set:file-text", new() { Type = ActionTypes.Launch, Path = OperatingSystem.IsWindows() ? "notepad.exe" : Platform.LinuxParsers.DefaultTextEditor(Platform.Tools.OnPath) }),
+                        B("test", 11, Lang.T("Test"), "set:check", new()
                         {
                             Type = ActionTypes.Command,
                             Command = OperatingSystem.IsWindows()

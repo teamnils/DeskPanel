@@ -120,7 +120,7 @@ public sealed class EditorServer : IAsyncDisposable
         {
             ctx.Response.StatusCode = 401;
             ctx.Response.ContentType = "text/plain; charset=utf-8";
-            await ctx.Response.WriteAsync("Sitzung abgelaufen. Bitte den Editor über das Tray-Symbol neu öffnen.");
+            await ctx.Response.WriteAsync(Lang.T("Sitzung abgelaufen. Bitte den Editor über das Tray-Symbol neu öffnen."));
             return;
         }
 
@@ -139,7 +139,7 @@ public sealed class EditorServer : IAsyncDisposable
         {
             var code = ctx.Request.Query["code"].ToString();
             if (!_codes.TryRemove(code, out var created) || DateTime.UtcNow - created > CodeLifetime)
-                return Results.Text("Link ungültig oder abgelaufen. Bitte über das Tray-Symbol neu öffnen.", statusCode: 401);
+                return Results.Text(Lang.T("Link ungültig oder abgelaufen. Bitte über das Tray-Symbol neu öffnen."), statusCode: 401);
             var session = Secret();
             _sessions[session] = 0;
             ctx.Response.Cookies.Append(CookieName, session, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
@@ -166,6 +166,18 @@ public sealed class EditorServer : IAsyncDisposable
             return Results.Json(new { revision = _store.Current.Revision });
         });
 
+        // Language of the PC side: "auto" follows the system. The English table is sent along, German is the key.
+        app.MapGet("/api/language", () => Results.Json(new { setting = Lang.Setting, language = Lang.Current, table = Lang.EnglishTable }));
+        app.MapPut("/api/language", async (LanguageRequest r) =>
+        {
+            if (r.Setting is not ("auto" or "de" or "en")) return Results.Json(new { errors = new[] { "language" } }, statusCode: 400);
+            var before = Lang.Current;
+            Lang.SetSetting(r.Setting);
+            // Plugin names and the plugins' own texts follow the language: read them again.
+            if (before != Lang.Current && _server?.Plugins is { } plugins) await plugins.ReloadAsync();
+            return Results.Json(new { setting = Lang.Setting, language = Lang.Current, table = Lang.EnglishTable });
+        });
+
         app.MapGet("/api/mics", () => Results.Json(Microphones().Select(m => new { id = m.Id, name = m.Name }), ConfigStore.Json));
         app.MapGet("/api/plugins", () => Results.Json(PluginList(), ConfigStore.Json));
         app.MapPost("/api/plugins/reload", async () =>
@@ -186,7 +198,7 @@ public sealed class EditorServer : IAsyncDisposable
             if (_server is null) return Results.NotFound();
             if (!r.Open) _server.Pairing.Close();
             else if (_store.Current.Pin.Length == 0)
-                return Results.Json(new { errors = new[] { "Erst eine PIN setzen und speichern." } }, statusCode: 400);
+                return Results.Json(new { errors = new[] { Lang.T("Erst eine PIN setzen und speichern.") } }, statusCode: 400);
             else
             {
                 _server.Pairing.Open();
@@ -228,7 +240,7 @@ public sealed class EditorServer : IAsyncDisposable
     {
         DeckConfig? incoming;
         try { incoming = await JsonSerializer.DeserializeAsync<DeckConfig>(ctx.Request.Body, ConfigStore.Json, ctx.RequestAborted); }
-        catch (JsonException) { return Invalid(["Die Daten sind nicht lesbar."]); }
+        catch (JsonException) { return Invalid([Lang.T("Die Daten sind nicht lesbar.")]); }
         if (incoming is null) return Invalid(["Keine Daten."]);
 
         // Token and ports are not editable; whatever the browser sent for them is ignored.
@@ -245,7 +257,7 @@ public sealed class EditorServer : IAsyncDisposable
         var errors = ConfigValidator.Validate(incoming, _icons.Exists);
         if (errors.Count > 0) return Invalid(errors);
         if (!_store.TrySave(incoming, incoming.Revision))
-            return Results.Json(new { errors = new[] { "Die Konfiguration wurde inzwischen woanders geändert. Bitte neu laden." } }, statusCode: 409);
+            return Results.Json(new { errors = new[] { Lang.T("Die Konfiguration wurde inzwischen woanders geändert. Bitte neu laden.") } }, statusCode: 409);
         Log.Write($"config saved from the editor, revision {_store.Current.Revision}");
         return Results.Json(new { revision = _store.Current.Revision });
 
@@ -307,5 +319,7 @@ public sealed class EditorServer : IAsyncDisposable
     private sealed record OptionsRequest(string? Plugin, string? Action, string? Field);
     private sealed record UploadRequest(string? Data);
     private sealed record PathRequest(string? Path);
+
+    private sealed record LanguageRequest(string? Setting);
     private sealed record TestRequest(ActionDef? Action, int DelayMs);
 }

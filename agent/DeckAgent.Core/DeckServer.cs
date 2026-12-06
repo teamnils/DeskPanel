@@ -438,7 +438,7 @@ public sealed class DeckServer : IAsyncDisposable
             if (apk is null || !ApkSignature.IsSignedWith(apk, ApkSignature.TrustedCertificate(AppContext.BaseDirectory)))
             {
                 Log.Write("update refused: no APK or not signed with the release key");
-                await client.SendAsync(new { type = "updateInfo", error = "Kein gültiges Update auf dem PC." });
+                await client.SendAsync(new { type = "updateInfo", error = Lang.T("Kein gültiges Update auf dem PC.") });
                 return;
             }
             var chunks = (apk.Length + chunk - 1) / chunk;
@@ -454,7 +454,7 @@ public sealed class DeckServer : IAsyncDisposable
     private async Task SendPageAsync(Client client, string page)
     {
         var html = _plugins?.PageHtml(page);
-        await client.SendAsync(new { type = "pluginPage", page, html, error = html is null ? "Plugin-Seite nicht verfügbar." : null });
+        await client.SendAsync(new { type = "pluginPage", page, html, error = html is null ? Lang.T("Plugin-Seite nicht verfügbar.") : null });
         if (html is not null) _plugins!.PageOpen(page, true);
     }
 

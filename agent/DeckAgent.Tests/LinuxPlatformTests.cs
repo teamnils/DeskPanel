@@ -113,6 +113,14 @@ public class LinuxPlatformTests
     }
 
     [Fact]
-    public void UnsupportedFeaturesSayWindowsOnly() =>
-        Assert.Equal("Virtual display: Windows only for now", Unsupported.Feature("Virtual display").Message);
+    public void UnsupportedFeaturesSayWindowsOnly()
+    {
+        Assert.Equal("Virtual display: Vorerst nur unter Windows", Unsupported.Feature("Virtual display").Message);
+        try
+        {
+            Lang.Force("en");
+            Assert.Equal("Virtual display: Windows only for now", Unsupported.Feature("Virtual display").Message);
+        }
+        finally { Lang.Force("de"); }
+    }
 }

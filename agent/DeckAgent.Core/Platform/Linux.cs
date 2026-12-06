@@ -8,7 +8,7 @@ namespace DeckAgent.Core.Platform;
 /// <summary>Shown wherever a feature only exists on Windows so far. It reaches the phone as an ordinary action error.</summary>
 public static class Unsupported
 {
-    public const string Message = "Windows only for now";
+    public static string Message => Lang.T("Vorerst nur unter Windows");
 
     public static NotSupportedException Feature(string name) => new($"{name}: {Message}");
 }
@@ -151,14 +151,14 @@ public static class Tools
         info.Environment["LC_ALL"] = "C";
         foreach (var a in args) info.ArgumentList.Add(a);
         Process process;
-        try { process = Process.Start(info) ?? throw new InvalidOperationException($"{program} did not start"); }
-        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException($"{program} is not installed"); }
+        try { process = Process.Start(info) ?? throw new InvalidOperationException(Lang.F($"{program} startet nicht")); }
+        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException(Lang.F($"{program} fehlt")); }
         using (process)
         {
             var output = new StringBuilder();
             process.OutputDataReceived += (_, e) => { if (e.Data is not null) output.AppendLine(e.Data); };
             process.BeginOutputReadLine();
-            if (!process.WaitForExit(timeoutMs)) { try { process.Kill(true); } catch (InvalidOperationException) { } throw new TimeoutException($"{program} timed out"); }
+            if (!process.WaitForExit(timeoutMs)) { try { process.Kill(true); } catch (InvalidOperationException) { } throw new TimeoutException(Lang.F($"{program} antwortet nicht")); }
             process.WaitForExit();
             return (process.ExitCode, output.ToString());
         }
@@ -170,7 +170,7 @@ public static class Tools
         var info = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args) info.ArgumentList.Add(a);
         try { Process.Start(info)?.Dispose(); }
-        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException($"{program} is not installed"); }
+        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException(Lang.F($"{program} fehlt")); }
     }
 }
 
@@ -181,19 +181,19 @@ public sealed class LinuxActions : ISystemActions
 
     private static void NeedX11(string what)
     {
-        if (Wayland) throw Unsupported.Feature($"{what} on Wayland");
-        if (!Tools.OnPath("xdotool")) throw new InvalidOperationException("xdotool is not installed (sudo apt install xdotool)");
+        if (Wayland) throw Unsupported.Feature(Lang.F($"{what} unter Wayland"));
+        if (!Tools.OnPath("xdotool")) throw new InvalidOperationException(Lang.T("xdotool fehlt (sudo apt install xdotool)"));
     }
 
     public void Chord(IReadOnlyList<Key> keys)
     {
-        NeedX11("Keyboard shortcuts");
+        NeedX11(Lang.T("Tastenkürzel"));
         Tools.Run("xdotool", ["key", "--clearmodifiers", LinuxParsers.XdotoolChord(keys)]);
     }
 
     public void TypeText(string text)
     {
-        NeedX11("Typing text");
+        NeedX11(Lang.T("Text tippen"));
         Tools.Run("xdotool", ["type", "--delay", "8", "--", text], 30_000);
     }
 
@@ -223,7 +223,7 @@ public sealed class LinuxActions : ISystemActions
 
     public void Lock()
     {
-        if (Tools.Run("loginctl", ["lock-session"]).Exit != 0) throw new InvalidOperationException("loginctl lock-session failed");
+        if (Tools.Run("loginctl", ["lock-session"]).Exit != 0) throw new InvalidOperationException(Lang.T("Sperren fehlgeschlagen (loginctl lock-session)"));
     }
 
     public static IReadOnlyList<(string Id, string Name)> Microphones()

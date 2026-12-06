@@ -14,6 +14,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\shared\icons\lucide.json" LogicalName="icons.lucide.json" />
     <EmbeddedResource Include="Editor\wwwroot\*" LogicalName="editor.%(Filename)%(Extension)" />
+    <!-- UI texts: German is the key, en.json holds the English text. de.json lists the same keys. -->
+    <EmbeddedResource Include="Resources\i18n\*.json" LogicalName="i18n.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
