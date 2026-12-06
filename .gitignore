@@ -7,6 +7,8 @@ release/
 .gradle/
 node_modules/
 *.apk
+*.AppImage
+*.exe
 *.aab
 *.zip
 *.pdb
@@ -17,6 +19,9 @@ node_modules/
 .idea/
 .vscode/
 .claude/
+CLAUDE.md
+AGENTS.md
+.cursor/
 
 # local runtime data (contains the pairing token, PIN and plugin secrets)
 dev-data/

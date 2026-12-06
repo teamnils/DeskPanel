@@ -18,19 +18,17 @@ public static class Lang
     private static string? _override;
     private static string? _file;
 
-    /// <summary>Raised after the language changed, so open menus can redraw.</summary>
     public static event Action? Changed;
 
-    /// <summary>"auto", "de" or "en": what the user picked.</summary>
+    // "auto", "de" or "en": the user's pick.
     public static string Setting { get { lock (Gate) return _setting; } }
 
-    /// <summary>"de" or "en": what is in use right now.</summary>
+    // "de" or "en": in use right now.
     public static string Current => _override ?? (Setting == "auto" ? Detect() : Setting);
 
-    /// <summary>Texts asked for in English that have no translation (should stay empty; a test checks the sources).</summary>
+    // English texts that had no translation; stays empty, a test checks the sources.
     public static readonly HashSet<string> Missing = [];
 
-    /// <summary>Reads settings.json from the data folder.</summary>
     public static void Init(string dataDir)
     {
         lock (Gate)
@@ -49,7 +47,6 @@ public static class Lang
         }
     }
 
-    /// <summary>Saves and applies the choice at once.</summary>
     public static void SetSetting(string value)
     {
         if (value is not ("auto" or "de" or "en")) throw new ArgumentException("language must be auto, de or en");
@@ -65,7 +62,7 @@ public static class Lang
         Changed?.Invoke();
     }
 
-    /// <summary>For tests: pins the language regardless of the setting. null removes the pin.</summary>
+    // For tests: pins the language; null releases it.
     public static void Force(string? language) { _override = language; Changed?.Invoke(); }
 
     public static string T(string german) => Current == "de" ? german : English(german);
@@ -81,10 +78,8 @@ public static class Lang
         return german;
     }
 
-    /// <summary>The whole English table, for the editor.</summary>
     public static IReadOnlyDictionary<string, string> EnglishTable => En;
 
-    /// <summary>Language of the system: German for de, English for everything else.</summary>
     public static string Detect(string? env = null)
     {
         var name = env ?? Environment.GetEnvironmentVariable("LC_ALL") ?? Environment.GetEnvironmentVariable("LC_MESSAGES")

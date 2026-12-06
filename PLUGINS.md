@@ -1,13 +1,9 @@
----
-name: deskpanel-plugin
-description: Builds plugins for DeskPanel (PC agent + phone panel). Use when a new integration is wanted as a DeskPanel plugin.
----
-
 # Writing DeskPanel plugins
 
 A plugin is a folder with `plugin.json` and a program. It needs no rebuild of DeskPanel. New features
 should need **only a plugin**, never a change of the app or the agent. What the protocol cannot do is
-listed under *Only in the app*. The user interface is German, so labels and error messages should be too.
+listed under *Only in the app*. The app speaks German and English, so give labels and messages in both
+(see the manifest section).
 
 ```
 C:\ProgramData\DeskPanel\plugins\<id>\
@@ -19,15 +15,9 @@ C:\ProgramData\DeskPanel\plugins\<id>\
 **Install:** copy the folder there (Windows asks for administrator rights) → editor → *Plugins verwalten*
 (manage plugins) → *Plugins neu laden* (reload) → tick *Aktiv* (active), fill in the settings, tick
 *Berechtigungen* (permissions) → **Speichern** (save). New plugins are always disabled and have no
-permissions. When delivering a plugin, say which ones to tick.
+permissions, so tell your users which ones to tick.
 
 **Change:** replace the files, then *Plugins neu laden* (restarts all plugins).
-
-## Delivering as an AI assistant
-
-Always output **complete files** (no "rest as before"), plus the folder name and the steps above. Ask
-first only what you cannot assume (for example the address or login method of a service). Start from the
-example below and change as little of the skeleton as possible.
 
 ## Manifest (`schema` 1)
 
