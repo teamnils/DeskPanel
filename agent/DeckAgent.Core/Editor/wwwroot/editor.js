@@ -1,11 +1,49 @@
 'use strict';
 
-const ACTIONS = {
-  hotkey: 'Tastenkombination', launch: 'Programm / Datei starten', url: 'Webseite öffnen', media: 'Medien',
-  volume: 'Lautstärke', mic: 'Mikrofon stumm (mit Anzeige)', text: 'Text tippen', command: 'PowerShell-Befehl (unsichtbar)',
-  page: 'Seite / Ordner öffnen', lock: 'PC sperren', multi: 'Mehrfachaktion',
-};
+const actions = () => ({
+  hotkey: t('Tastenkombination'), launch: t('Programm / Datei starten'), url: t('Webseite öffnen'), media: t('Medien'),
+  volume: t('Lautstärke'), mic: t('Mikrofon stumm (mit Anzeige)'), text: t('Text tippen'), command: t('PowerShell-Befehl (unsichtbar)'),
+  page: t('Seite / Ordner öffnen'), lock: t('PC sperren'), multi: t('Mehrfachaktion'),
+});
 const MAX_ICONS_SHOWN = 300;
+
+// ---------- language: German is the key, the server sends the English table ----------
+let lang = 'de';
+let table = {};
+
+// t('Text') or t`Text ${value}`; in English every text must be in the table (a missing one is logged, never silently German).
+function t(first, ...args) {
+  const key = Array.isArray(first) ? first.reduce((text, part, i) => text + (i ? '{' + (i - 1) + '}' : '') + part, '') : first;
+  let text = key;
+  if (lang !== 'de') {
+    text = table[key];
+    if (text === undefined) { console.error('missing translation: ' + key); text = key; }
+  }
+  return text.replace(/\{(\d+)\}/g, (m, i) => (args[i] ?? m));
+}
+
+function applyStatic() {
+  document.documentElement.lang = lang;
+  for (const node of document.querySelectorAll('[data-i18n]')) {
+    node.dataset.de ??= node.textContent.trim();
+    node.textContent = t(node.dataset.de);
+  }
+  for (const attr of ['placeholder', 'aria-label']) {
+    for (const node of document.querySelectorAll('[data-i18n-' + attr + ']')) {
+      node.dataset['de_' + attr.replace('-', '_')] ??= node.getAttribute(attr);
+      node.setAttribute(attr, t(node.dataset['de_' + attr.replace('-', '_')]));
+    }
+  }
+  document.title = t('DeskPanel Editor');
+}
+
+function useLanguage(info) {
+  lang = info.language;
+  table = info.table || {};
+  $('lang').value = info.setting;
+  applyStatic();
+}
+
 
 let config = null;      // working copy
 let iconSet = {};       // name -> svg inner markup
@@ -71,7 +109,7 @@ function showErrors(list) {
 function changed() {
   dirty = true;
   $('save').disabled = false;
-  say('Nicht gespeicherte Änderungen');
+  say(t('Nicht gespeicherte Änderungen'));
 }
 
 function clean(text) {
@@ -86,9 +124,9 @@ async function api(path, method = 'GET', body) {
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
     body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
   });
-  if (response.status === 401) throw new Error('Sitzung abgelaufen. Bitte den Editor über das Tray-Symbol neu öffnen.');
+  if (response.status === 401) throw new Error(t('Sitzung abgelaufen. Bitte den Editor über das Tray-Symbol neu öffnen.'));
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((data.errors || ['Fehler ' + response.status]).join('\n'));
+  if (!response.ok) throw new Error((data.errors || [t`Fehler ${response.status}`]).join('\n'));
   return data;
 }
 
@@ -110,7 +148,7 @@ const load = () => attempt(async () => {
     pageId = config.startPage;
     selectedId = null;
   }
-  clean('Geladen');
+  clean(t('Geladen'));
   render();
 });
 
@@ -119,7 +157,7 @@ const save = () => attempt(async () => {
   const result = await api('/api/config', 'PUT', config);
   const editedMeanwhile = JSON.stringify(config) !== sent;
   config.revision = result.revision;
-  if (!editedMeanwhile) clean('Gespeichert ' + new Date().toLocaleTimeString('de-DE') + ' (an das Handy übertragen)');
+  if (!editedMeanwhile) clean(t`Gespeichert ${new Date().toLocaleTimeString(lang === 'de' ? 'de-DE' : 'en-GB')} (an das Handy übertragen)`);
 });
 
 /* ---------- pages ---------- */
@@ -133,14 +171,14 @@ function renderPages() {
       ondragover: (e) => { if (dragId && p.id !== page().id) { e.preventDefault(); button.classList.add('drop'); } },
       ondragleave: () => button.classList.remove('drop'),
       ondrop: (e) => { e.preventDefault(); moveToPage(dragId, p); },
-    }, iconNode(p.folder ? 'set:folder' : 'set:layout-grid'), p.name + (p.id === config.startPage ? ' (Start)' : ''));
+    }, iconNode(p.folder ? 'set:folder' : 'set:layout-grid'), p.name + (p.id === config.startPage ? t(' (Start)') : ''));
     return el('li', {}, button);
   }));
 }
 
 function addPage(folder) {
   const id = newId('p');
-  config.pages.push({ id, name: folder ? 'Neuer Ordner' : 'Neue Seite', folder, cols: 4, rows: 3, buttons: [] });
+  config.pages.push({ id, name: folder ? t('Neuer Ordner') : t('Neue Seite'), folder, cols: 4, rows: 3, buttons: [] });
   pageId = id;
   selectedId = null;
   changed();
@@ -168,7 +206,7 @@ function resize(p, cols, rows) {
   const cells = p.buttons.map((b) => ({ b, row: Math.floor(b.pos / p.cols), col: b.pos % p.cols }));
   const outside = cells.filter((c) => c.row + spanOf(c.b)[1] > rows || c.col + spanOf(c.b)[0] > cols);
   if (outside.length) {
-    showErrors([`Erst verschieben oder löschen, sonst passen sie nicht ins Raster: ${outside.map((c) => c.b.label || '(ohne Name)').join(', ')}`]);
+    showErrors([t`Erst verschieben oder löschen, sonst passen sie nicht ins Raster: ${outside.map((c) => c.b.label || t('(ohne Name)')).join(', ')}`]);
     render();
     return;
   }
@@ -183,7 +221,7 @@ function resize(p, cols, rows) {
 // "Show automatically while this app is in front": exe names, picked with the file dialog.
 function appLinks(p, rerender = renderPageSettings) {
   const chips = (p.apps || []).map((app) => el('button', {
-    type: 'button', title: app + ' entfernen',
+    type: 'button', title: t`${app} entfernen`,
     onclick: () => {
       p.apps = p.apps.filter((x) => x !== app);
       if (!p.apps.length) delete p.apps;
@@ -194,20 +232,20 @@ function appLinks(p, rerender = renderPageSettings) {
   const add = el('button', {
     type: 'button',
     onclick: () => attempt(async () => {
-      say('Dateiauswahl am PC geöffnet …');
+      say(t('Dateiauswahl am PC geöffnet …'));
       const result = await api('/api/browse', 'POST');
       say('');
       if (!result.path) return;
       const name = result.path.split(/[\\/]/).pop();
-      if (!/\.exe$/i.test(name)) throw new Error('Bitte die .exe des Programms wählen (keine Verknüpfung).');
+      if (!/\.exe$/i.test(name)) throw new Error(t('Bitte die .exe des Programms wählen (keine Verknüpfung).'));
       p.apps ??= [];
       if (!p.apps.some((x) => x.toLowerCase() === name.toLowerCase())) p.apps.push(name);
       changed();
       rerender();
     }),
-  }, 'App hinzufügen …');
+  }, t('App hinzufügen …'));
   return el('div', { className: 'row apps' },
-    el('span', { className: 'hint' }, 'Automatisch zeigen, wenn diese App vorne ist:'), ...chips, add);
+    el('span', { className: 'hint' }, t('Automatisch zeigen, wenn diese App vorne ist:')), ...chips, add);
 }
 
 function renderPageSettings() {
@@ -222,16 +260,16 @@ function renderPageSettings() {
     el('input', { type: 'number', min: 1, max, value, onchange: (e) => apply(Number(e.target.value)) }));
 
   const controls = [
-    el('label', {}, p.folder ? 'Ordnername' : 'Seitenname', el('input', {
+    el('label', {}, p.folder ? t('Ordnername') : t('Seitenname'), el('input', {
       value: p.name, maxLength: 40, oninput: (e) => { p.name = e.target.value; changed(); renderPages(); },
     })),
-    number('Spalten', p.cols, 8, (v) => resize(p, v, p.rows)),
-    number('Zeilen', p.rows, 6, (v) => resize(p, p.cols, v)),
-    el('button', { type: 'button', disabled: index === 0, title: 'Seite nach oben', onclick: () => swap(index - 1) }, '↑'),
-    el('button', { type: 'button', disabled: index === config.pages.length - 1, title: 'Seite nach unten', onclick: () => swap(index + 1) }, '↓'),
+    number(t('Spalten'), p.cols, 8, (v) => resize(p, v, p.rows)),
+    number(t('Zeilen'), p.rows, 6, (v) => resize(p, p.cols, v)),
+    el('button', { type: 'button', disabled: index === 0, title: t('Seite nach oben'), onclick: () => swap(index - 1) }, '↑'),
+    el('button', { type: 'button', disabled: index === config.pages.length - 1, title: t('Seite nach unten'), onclick: () => swap(index + 1) }, '↓'),
     p.folder || p.id === config.startPage ? null
-      : el('button', { type: 'button', onclick: () => { config.startPage = p.id; changed(); render(); } }, 'Als Startseite'),
-    p.id === config.startPage ? null : twoClick('Seite löschen', `Wirklich? (${p.buttons.length} Buttons)`, () => {
+      : el('button', { type: 'button', onclick: () => { config.startPage = p.id; changed(); render(); } }, t('Als Startseite')),
+    p.id === config.startPage ? null : twoClick(t('Seite löschen'), t`Wirklich? (${p.buttons.length} Buttons)`, () => {
       config.pages.splice(index, 1);
       pageId = config.startPage;
       selectedId = null;
@@ -249,7 +287,7 @@ function moveToPage(id, target) {
   const button = source.buttons.find((b) => b.id === id);
   if (!button || target.id === source.id) return;
   const free = freeCell(target, button);
-  if (free === undefined) { showErrors([`Auf „${target.name}“ ist nicht genug Platz.`]); return; }
+  if (free === undefined) { showErrors([t`Auf „${target.name}“ ist nicht genug Platz.`]); return; }
   source.buttons.splice(source.buttons.indexOf(button), 1);
   button.pos = free;
   target.buttons.push(button);
@@ -267,7 +305,7 @@ function moveToCell(id, pos) {
   if (other && !other.widget && !button.widget) {
     other.pos = button.pos; // two buttons swap
   } else if (!fits(p, button, pos)) {
-    showErrors(['Dort ist nicht genug freier Platz.']);
+    showErrors([t('Dort ist nicht genug freier Platz.')]);
     return;
   }
   showErrors([]);
@@ -278,7 +316,7 @@ function moveToCell(id, pos) {
 }
 
 function createButton(pos) {
-  const button = { id: newId('b'), pos, label: 'Neu', icon: 'set:square', action: { type: 'hotkey', keys: '' } };
+  const button = { id: newId('b'), pos, label: t('Neu'), icon: 'set:square', action: { type: 'hotkey', keys: '' } };
   page().buttons.push(button);
   selectedId = button.id;
   changed();
@@ -312,14 +350,14 @@ function renderGrid() {
       cell.addEventListener('dragend', () => { dragId = null; });
       if (b.widget) {
         cell.classList.add('widget');
-        cell.append(el('span', {}, 'Widget: ' + widgetName(b.widget)), el('span', { className: 'hint' }, width + ' × ' + height));
+        cell.append(el('span', {}, t`Widget: ${widgetName(b.widget)}`), el('span', { className: 'hint' }, width + ' × ' + height));
       } else {
         if (b.color) cell.style.color = b.color;
         cell.append(...[iconNode(b.icon), el('span', {}, b.label)].filter(Boolean));
       }
     } else {
       cell.append('+');
-      cell.setAttribute('aria-label', `Neuer Button auf Feld ${pos + 1}`);
+      cell.setAttribute('aria-label', t`Neuer Button auf Feld ${pos + 1}`);
     }
     return cell;
   }));
@@ -353,10 +391,10 @@ function comboFrom(e) {
 }
 
 function hotkeyField(a) {
-  const input = el('input', { value: a.keys ?? '', placeholder: 'z. B. ctrl+shift+esc', oninput: (e) => { a.keys = e.target.value; changed(); } });
-  const record = el('button', { type: 'button' }, 'Aufnehmen');
+  const input = el('input', { value: a.keys ?? '', placeholder: t('z. B. ctrl+shift+esc'), oninput: (e) => { a.keys = e.target.value; changed(); } });
+  const record = el('button', { type: 'button' }, t('Aufnehmen'));
   record.addEventListener('click', () => {
-    record.textContent = 'Jetzt drücken …';
+    record.textContent = t('Jetzt drücken …');
     const onKey = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -366,12 +404,12 @@ function hotkeyField(a) {
       changed();
       stop();
     };
-    const stop = () => { removeEventListener('keydown', onKey, true); record.textContent = 'Aufnehmen'; };
+    const stop = () => { removeEventListener('keydown', onKey, true); record.textContent = t('Aufnehmen'); };
     addEventListener('keydown', onKey, true);
     record.addEventListener('blur', stop, { once: true });
   });
-  return el('div', {}, el('label', {}, 'Tasten', input), record,
-    el('p', { className: 'hint' }, 'Kombinationen mit der Windows-Taste fängt Windows ab: bitte eintippen (win+d).'));
+  return el('div', {}, el('label', {}, t('Tasten'), input), record,
+    el('p', { className: 'hint' }, t('Kombinationen mit der Windows-Taste fängt Windows ab: bitte eintippen (win+d).')));
 }
 
 function defaultsFor(a, type) {
@@ -385,29 +423,29 @@ function defaultsFor(a, type) {
 
 function launchFields(a, rerender) {
   return [
-    field('Programm oder Datei', a, 'path', { placeholder: 'C:\\…\\programm.exe' }),
+    field(t('Programm oder Datei'), a, 'path', { placeholder: 'C:\\…\\programm.exe' }),
     el('button', {
       type: 'button',
       onclick: () => attempt(async () => {
-        say('Dateiauswahl am PC geöffnet …');
+        say(t('Dateiauswahl am PC geöffnet …'));
         const result = await api('/api/browse', 'POST');
         say('');
         if (result.path) { a.path = result.path; changed(); rerender(); }
       }),
-    }, 'Durchsuchen …'),
-    field('Argumente (optional)', a, 'args'),
+    }, t('Durchsuchen …')),
+    field(t('Argumente (optional)'), a, 'args'),
   ];
 }
 
 function volumeFields(a, rerender) {
-  const parts = [select('Befehl', a.op, { up: 'Lauter', down: 'Leiser', mute: 'Stumm an/aus', set: 'Auf Wert setzen' }, (v) => {
+  const parts = [select(t('Befehl'), a.op, { up: t('Lauter'), down: t('Leiser'), mute: t('Stumm an/aus'), set: t('Auf Wert setzen') }, (v) => {
     a.op = v;
     if (v === 'set') a.level ??= 30; else delete a.level;
     changed();
     rerender();
   })];
   if (a.op === 'set') {
-    parts.push(el('label', {}, 'Lautstärke (0–100)',
+    parts.push(el('label', {}, t('Lautstärke (0–100)'),
       el('input', { type: 'number', min: 0, max: 100, value: a.level ?? 30, oninput: (e) => { a.level = Number(e.target.value); changed(); } })));
   }
   return parts;
@@ -415,14 +453,14 @@ function volumeFields(a, rerender) {
 
 function multiFields(a, rerender) {
   const steps = a.steps.map((step, i) => el('div', { className: 'step' },
-    el('label', {}, `Schritt ${i + 1}: Pause davor (ms)`,
+    el('label', {}, t`Schritt ${i + 1}: Pause davor (ms)`,
       el('input', { type: 'number', min: 0, max: 30000, step: 100, value: step.delayMs ?? 0, oninput: (e) => { step.delayMs = Number(e.target.value); changed(); } })),
     actionForm(step, true, rerender),
     el('div', { className: 'row' },
-      el('button', { type: 'button', disabled: i === 0, title: 'Schritt nach oben', onclick: () => { a.steps.splice(i - 1, 0, ...a.steps.splice(i, 1)); changed(); rerender(); } }, '↑'),
-      el('button', { type: 'button', className: 'danger', disabled: a.steps.length === 1, onclick: () => { a.steps.splice(i, 1); changed(); rerender(); } }, 'Schritt entfernen')),
+      el('button', { type: 'button', disabled: i === 0, title: t('Schritt nach oben'), onclick: () => { a.steps.splice(i - 1, 0, ...a.steps.splice(i, 1)); changed(); rerender(); } }, '↑'),
+      el('button', { type: 'button', className: 'danger', disabled: a.steps.length === 1, onclick: () => { a.steps.splice(i, 1); changed(); rerender(); } }, t('Schritt entfernen'))),
   ));
-  const add = el('button', { type: 'button', onclick: () => { a.steps.push({ type: 'hotkey', keys: '' }); changed(); rerender(); } }, '+ Schritt');
+  const add = el('button', { type: 'button', onclick: () => { a.steps.push({ type: 'hotkey', keys: '' }); changed(); rerender(); } }, t('+ Schritt'));
   return [...steps, add];
 }
 
@@ -450,7 +488,7 @@ function pluginField(spec, target, placeholder, loadOptions) {
     const node = el('select', { onchange: (e) => set(e.target.value) });
     const fill = (options) => {
       const known = options.some((o) => o.value === initial);
-      node.replaceChildren(el('option', { value: '' }, '– wählen –'),
+      node.replaceChildren(el('option', { value: '' }, t('– wählen –')),
         ...options.map((o) => el('option', { value: o.value }, o.label || o.value)),
         ...(initial && !known ? [el('option', { value: initial }, initial)] : []));
       node.value = initial;
@@ -470,12 +508,12 @@ function pluginField(spec, target, placeholder, loadOptions) {
 function pluginActionFields(a, rerender) {
   const plugin = plugins.find((p) => p.id === a.plugin);
   const spec = plugin?.actions.find((x) => x.id === a.pluginAction);
-  if (!spec) return [el('p', { className: 'bad' }, 'Dieses Plugin ist nicht installiert.')];
+  if (!spec) return [el('p', { className: 'bad' }, t('Dieses Plugin ist nicht installiert.'))];
   a.params ??= {};
   const options = async (field) => (await api('/api/plugins/options', 'POST', { plugin: a.plugin, action: a.pluginAction, field })).options;
   return [
     ...(spec.fields || []).map((f) => pluginField(f, a.params, '', options)),
-    plugin.enabled ? null : el('p', { className: 'bad' }, 'Das Plugin ist deaktiviert: unter „Plugins verwalten“ einschalten und speichern.'),
+    plugin.enabled ? null : el('p', { className: 'bad' }, t('Das Plugin ist deaktiviert: unter „Plugins verwalten“ einschalten und speichern.')),
   ].filter(Boolean);
 }
 
@@ -483,13 +521,13 @@ function pluginActionFields(a, rerender) {
 function pageViewSettings(page) {
   config.swipePages ??= [];
   const entry = config.swipePages.find((s) => s.page === page.id);
-  const mode = select('Anzeige', entry ? 'swipe' : 'button', { button: 'Nur über Button', swipe: 'Als eigene Seite (wischen)' }, (value) => {
+  const mode = select(t('Anzeige'), entry ? 'swipe' : 'button', { button: t('Nur über Button'), swipe: t('Als eigene Seite (wischen)') }, (value) => {
     config.swipePages = config.swipePages.filter((s) => s.page !== page.id);
     if (value === 'swipe') config.swipePages.push({ page: page.id });
     changed();
     renderPlugins();
   });
-  const position = entry && el('label', {}, 'Position (leer = am Ende)', el('input', {
+  const position = entry && el('label', {}, t('Position (leer = am Ende)'), el('input', {
     type: 'number', min: 1, max: 100, value: entry.position || '',
     onchange: (e) => {
       const n = Math.round(Number(e.target.value));
@@ -498,25 +536,25 @@ function pageViewSettings(page) {
       renderPlugins();
     },
   }));
-  return el('div', {}, el('h4', {}, 'Seite: ' + page.name), mode,
+  return el('div', {}, el('h4', {}, t`Seite: ${page.name}`), mode,
     ...(entry ? [position, appLinks(entry, renderPlugins)] : []));
 }
 
-const PERMISSIONS = {
-  pages: 'Seiten wechseln',
-  toast: 'Meldungen anzeigen',
-  buttons: 'Aussehen eigener Buttons ändern',
-  statusbar: 'Eintrag in der Leiste oben',
-  screen: 'Display an/aus schalten',
-  brightness: 'Helligkeit ändern',
-  vibrate: 'Vibrieren',
-  events: 'Erfährt Seite, Verbindung, Display und Akku des Handys',
-  apps: 'Erfährt, welches Programm am PC vorne ist',
-};
+const permissions = () => ({
+  pages: t('Seiten wechseln'),
+  toast: t('Meldungen anzeigen'),
+  buttons: t('Aussehen eigener Buttons ändern'),
+  statusbar: t('Eintrag in der Leiste oben'),
+  screen: t('Display an/aus schalten'),
+  brightness: t('Helligkeit ändern'),
+  vibrate: t('Vibrieren'),
+  events: t('Erfährt Seite, Verbindung, Display und Akku des Handys'),
+  apps: t('Erfährt, welches Programm am PC vorne ist'),
+});
 
 function permissionSettings(entry) {
   entry.allow ??= [];
-  return el('div', {}, el('h4', {}, 'Berechtigungen'), ...Object.entries(PERMISSIONS).map(([key, label]) =>
+  return el('div', {}, el('h4', {}, t('Berechtigungen')), ...Object.entries(permissions()).map(([key, label]) =>
     el('label', { className: 'check' }, el('input', {
       type: 'checkbox', checked: entry.allow.includes(key),
       onchange: (e) => {
@@ -533,16 +571,16 @@ function renderPlugins() {
     return el('div', { className: 'plugin' },
       el('h3', {}, p.name + (p.version ? ' ' + p.version : '')),
       p.errors.length ? el('p', { className: 'bad' }, p.errors.join('\n'))
-        : el('p', { className: p.enabled && !p.statusOk ? 'bad' : 'hint' }, 'Status: ' + p.status),
+        : el('p', { className: p.enabled && !p.statusOk ? 'bad' : 'hint' }, t`Status: ${p.status}`),
       p.errors.length ? null : el('label', { className: 'check' },
-        el('input', { type: 'checkbox', checked: entry.enabled, onchange: (e) => { entry.enabled = e.target.checked; changed(); renderPlugins(); } }), 'Aktiv'),
+        el('input', { type: 'checkbox', checked: entry.enabled, onchange: (e) => { entry.enabled = e.target.checked; changed(); renderPlugins(); } }), t('Aktiv')),
       ...(p.settings || []).map((f) => pluginField(f, entry.values,
-        p.hasSecret.includes(f.key) ? 'gespeichert (leer = behalten)' : '')),
+        p.hasSecret.includes(f.key) ? t('gespeichert (leer = behalten)') : '')),
       ...(entry.enabled && !p.errors.length ? (p.pages || []).map(pageViewSettings) : []),
       entry.enabled && !p.errors.length ? permissionSettings(entry) : null,
     );
   });
-  $('plugin-list').replaceChildren(...(cards.length ? cards : [el('p', { className: 'hint' }, 'Keine Plugins gefunden.')]));
+  $('plugin-list').replaceChildren(...(cards.length ? cards : [el('p', { className: 'hint' }, t('Keine Plugins gefunden.'))]));
 }
 
 async function loadPlugins(path = '/api/plugins', method = 'GET') {
@@ -550,11 +588,11 @@ async function loadPlugins(path = '/api/plugins', method = 'GET') {
 }
 
 function actionForm(a, isStep, rerender) {
-  const choices = { ...ACTIONS };
+  const choices = { ...actions() };
   for (const p of plugins) for (const x of p.actions) choices['plugin:' + p.id + ':' + x.id] = p.name + ': ' + x.name;
   if (isStep) delete choices.multi;
   const current = a.type === 'plugin' ? 'plugin:' + a.plugin + ':' + a.pluginAction : a.type;
-  const parts = [select('Aktion', current, choices, (value) => {
+  const parts = [select(t('Aktion'), current, choices, (value) => {
     const [kind, plugin, pluginAction] = value.split(':');
     defaultsFor(a, kind);
     if (kind === 'plugin') Object.assign(a, { plugin, pluginAction, params: {} });
@@ -564,27 +602,27 @@ function actionForm(a, isStep, rerender) {
   if (a.type === 'plugin') parts.push(...pluginActionFields(a, rerender));
 
   if (a.type === 'hotkey') parts.push(hotkeyField(a));
-  if (a.type === 'url') parts.push(field('Adresse', a, 'url', { placeholder: 'https://…', type: 'url' }));
-  if (a.type === 'text') parts.push(field('Text', a, 'text', { maxLength: 2000 }, 'textarea'));
+  if (a.type === 'url') parts.push(field(t('Adresse'), a, 'url', { placeholder: 'https://…', type: 'url' }));
+  if (a.type === 'text') parts.push(field(t('Text'), a, 'text', { maxLength: 2000 }, 'textarea'));
   if (a.type === 'command') {
     parts.push(field('PowerShell', a, 'command', { maxLength: 4000 }, 'textarea'),
-      el('p', { className: 'hint' }, 'Läuft ohne Adminrechte. „Ausgeführt“ heißt nur: gestartet.'));
+      el('p', { className: 'hint' }, t('Läuft ohne Adminrechte. „Ausgeführt“ heißt nur: gestartet.')));
   }
   if (a.type === 'mic') {
-    const choices = { '': 'Windows-Standard' };
+    const choices = { '': t('Windows-Standard') };
     for (const mic of microphones) choices[mic.id] = mic.name;
-    if (a.device && !choices[a.device]) choices[a.device] = 'Gewähltes Mikrofon (nicht angeschlossen)';
-    parts.push(select('Mikrofon', a.device || '', choices, (v) => { if (v) a.device = v; else delete a.device; changed(); }));
+    if (a.device && !choices[a.device]) choices[a.device] = t('Gewähltes Mikrofon (nicht angeschlossen)');
+    parts.push(select(t('Mikrofon'), a.device || '', choices, (v) => { if (v) a.device = v; else delete a.device; changed(); }));
   }
   if (a.type === 'launch') parts.push(...launchFields(a, rerender));
   if (a.type === 'media') {
-    parts.push(select('Befehl', a.op, { playpause: 'Play / Pause', next: 'Nächster Titel', prev: 'Voriger Titel' }, (v) => { a.op = v; changed(); }));
+    parts.push(select(t('Befehl'), a.op, { playpause: t('Play / Pause'), next: t('Nächster Titel'), prev: t('Voriger Titel') }, (v) => { a.op = v; changed(); }));
   }
   if (a.type === 'volume') parts.push(...volumeFields(a, rerender));
   if (a.type === 'page') {
-    const targets = Object.fromEntries(config.pages.map((p) => [p.id, (p.folder ? 'Ordner: ' : 'Seite: ') + p.name]));
-    for (const p of plugins) for (const x of p.pages || []) targets[x.id] = 'Plugin-Seite: ' + p.name + ' – ' + x.name;
-    parts.push(select('Ziel', a.page, targets, (v) => { a.page = v; changed(); }));
+    const targets = Object.fromEntries(config.pages.map((p) => [p.id, (p.folder ? t`Ordner: ${p.name}` : t`Seite: ${p.name}`)]));
+    for (const p of plugins) for (const x of p.pages || []) targets[x.id] = t`Plugin-Seite: ${p.name} – ${x.name}`;
+    parts.push(select(t('Ziel'), a.page, targets, (v) => { a.page = v; changed(); }));
   }
   if (a.type === 'multi') parts.push(...multiFields(a, rerender));
   return el('div', {}, ...parts);
@@ -599,18 +637,18 @@ function testButton(b) {
   return el('button', {
     type: 'button',
     onclick: () => attempt(async () => {
-      say(delayMs ? 'Test in 3 Sekunden: jetzt ins Zielfenster klicken …' : 'Test läuft …');
+      say(delayMs ? t('Test in 3 Sekunden: jetzt ins Zielfenster klicken …') : t('Test läuft …'));
       const result = await api('/api/test', 'POST', { action: b.action, delayMs });
-      if (!result.ok) throw new Error('Test fehlgeschlagen: ' + result.error);
-      say('Test ausgeführt');
+      if (!result.ok) throw new Error(t`Test fehlgeschlagen: ${result.error}`);
+      say(t('Test ausgeführt'));
     }),
-  }, delayMs ? 'Testen (in 3 s)' : 'Testen');
+  }, delayMs ? t('Testen (in 3 s)') : t('Testen'));
 }
 
 const readBase64 = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result.split(',')[1]);
-  reader.onerror = () => reject(new Error('Datei nicht lesbar.'));
+  reader.onerror = () => reject(new Error(t('Datei nicht lesbar.')));
   reader.readAsDataURL(file);
 });
 
@@ -625,19 +663,19 @@ function iconSection(b) {
     setIcon(result.icon);
   }));
   const exePath = el('input', {
-    value: b.action.type === 'launch' ? (b.action.path ?? '') : '', placeholder: 'Pfad zur .exe', 'aria-label': 'Programm für das Icon',
+    value: b.action.type === 'launch' ? (b.action.path ?? '') : '', placeholder: t('Pfad zur .exe'), 'aria-label': t('Programm für das Icon'),
   });
 
   const preview = el('span', { className: 'preview' });
   if (b.icon) preview.append(iconNode(b.icon));
 
   return [
-    el('h2', {}, 'Icon'),
+    el('h2', {}, t('Icon')),
     el('div', { className: 'row' },
       preview,
-      el('button', { type: 'button', onclick: () => openIcons(setIcon) }, 'Bibliothek'),
-      el('button', { type: 'button', onclick: () => upload.click() }, 'Bild hochladen'),
-      el('button', { type: 'button', onclick: () => { delete b.icon; changed(); redraw(); } }, 'Keins'),
+      el('button', { type: 'button', onclick: () => openIcons(setIcon) }, t('Bibliothek')),
+      el('button', { type: 'button', onclick: () => upload.click() }, t('Bild hochladen')),
+      el('button', { type: 'button', onclick: () => { delete b.icon; changed(); redraw(); } }, t('Keins')),
       upload),
     el('div', { className: 'row' }, exePath, el('button', {
       type: 'button',
@@ -645,17 +683,17 @@ function iconSection(b) {
         const result = await api('/api/browse', 'POST');
         if (result.path) exePath.value = result.path;
       }),
-    }, 'Durchsuchen …'), el('button', {
+    }, t('Durchsuchen …')), el('button', {
       type: 'button',
       onclick: () => attempt(async () => setIcon((await api('/api/icons/extract', 'POST', { path: exePath.value })).icon)),
-    }, 'Aus .exe')),
+    }, t('Aus .exe'))),
   ];
 }
 
 function duplicate(b) {
   const p = page();
   const free = freeCell(p, b);
-  if (free === undefined) { showErrors(['Nicht genug freier Platz auf dieser Seite.']); return; }
+  if (free === undefined) { showErrors([t('Nicht genug freier Platz auf dieser Seite.')]); return; }
   const copy = { ...structuredClone(b), id: newId('b'), pos: free };
   p.buttons.push(copy);
   selectedId = copy.id;
@@ -674,7 +712,7 @@ function remove(b) {
 /* ---------- widgets ---------- */
 
 const allWidgets = () => plugins.flatMap((p) => (p.widgets || []).map((x) => ({ ...x, label: p.name + ' – ' + x.name })));
-const widgetName = (id) => (allWidgets().find((x) => x.id === id) || { label: 'nicht installiert' }).label;
+const widgetName = (id) => (allWidgets().find((x) => x.id === id) || { label: t('nicht installiert') }).label;
 
 // Turns the entry into a widget (or back into a button) without ever overlapping anything.
 function setKind(b, id) {
@@ -683,13 +721,13 @@ function setKind(b, id) {
     delete b.widget;
     delete b.w;
     delete b.h;
-    Object.assign(b, { label: 'Neu', icon: 'set:square', action: { type: 'hotkey', keys: '' } });
+    Object.assign(b, { label: t('Neu'), icon: 'set:square', action: { type: 'hotkey', keys: '' } });
   } else {
     const spec = allWidgets().find((x) => x.id === id);
     const next = { widget: id, w: Math.min(spec.w, p.cols), h: Math.min(spec.h, p.rows) };
     const here = [b.pos, b.pos - (b.pos % p.cols)].find((pos) => fits(p, next, pos, b));
     if (here === undefined) {
-      showErrors(['Für „' + spec.label + '“ (' + next.w + ' × ' + next.h + ') ist hier nicht genug frei.']);
+      showErrors([t`Für „${spec.label}“ (${next.w} × ${next.h}) ist hier nicht genug frei.`]);
       renderInspector();
       return;
     }
@@ -705,10 +743,10 @@ function setKind(b, id) {
 function kindSelect(b) {
   const widgets = allWidgets();
   if (!widgets.length && !b.widget) return null;
-  const choices = { '': 'Button' };
-  for (const x of widgets) choices[x.id] = 'Widget: ' + x.label;
-  if (b.widget && !choices[b.widget]) choices[b.widget] = 'Widget (nicht installiert)';
-  return select('Art', b.widget || '', choices, (value) => setKind(b, value));
+  const choices = { '': t('Button') };
+  for (const x of widgets) choices[x.id] = t`Widget: ${x.label}`;
+  if (b.widget && !choices[b.widget]) choices[b.widget] = t('Widget (nicht installiert)');
+  return select(t('Art'), b.widget || '', choices, (value) => setKind(b, value));
 }
 
 function widgetSize(b, key, label, max) {
@@ -718,7 +756,7 @@ function widgetSize(b, key, label, max) {
       b[key] = next[key];
       showErrors([]);
       changed();
-    } else showErrors(['So groß passt das Widget hier nicht hin.']);
+    } else showErrors([t('So groß passt das Widget hier nicht hin.')]);
     render();
   } });
   return el('label', {}, label, input);
@@ -728,37 +766,37 @@ function renderInspector() {
   const box = $('inspector');
   const b = selected();
   if (!b) {
-    box.replaceChildren(el('p', { className: 'hint' }, 'Button im Raster auswählen oder ein leeres Feld anklicken.'));
+    box.replaceChildren(el('p', { className: 'hint' }, t('Button im Raster auswählen oder ein leeres Feld anklicken.')));
     return;
   }
   if (b.widget) {
     box.replaceChildren(
-      el('h2', {}, 'Widget'),
+      el('h2', {}, t('Widget')),
       kindSelect(b),
-      widgetSize(b, 'w', 'Breite (Spalten)', page().cols),
-      widgetSize(b, 'h', 'Höhe (Zeilen)', page().rows),
-      el('p', { className: 'hint' }, 'Ziehen verschiebt das Widget. Die verdeckten Felder sind belegt.'),
+      widgetSize(b, 'w', t('Breite (Spalten)'), page().cols),
+      widgetSize(b, 'h', t('Höhe (Zeilen)'), page().rows),
+      el('p', { className: 'hint' }, t('Ziehen verschiebt das Widget. Die verdeckten Felder sind belegt.')),
       el('div', { className: 'row actions' },
-        el('button', { type: 'button', onclick: () => duplicate(b) }, 'Duplizieren'),
-        twoClick('Löschen', 'Wirklich löschen?', () => remove(b))),
+        el('button', { type: 'button', onclick: () => duplicate(b) }, t('Duplizieren')),
+        twoClick(t('Löschen'), t('Wirklich löschen?'), () => remove(b))),
     );
     return;
   }
   const color = el('input', { type: 'color', value: b.color || '#e9ebec', oninput: (e) => { b.color = e.target.value; changed(); renderGrid(); } });
 
   box.replaceChildren(
-    el('h2', {}, 'Button'),
+    el('h2', {}, t('Button')),
     ...[kindSelect(b)].filter(Boolean),
-    el('label', {}, 'Beschriftung', el('input', { id: 'label', value: b.label, maxLength: 40, oninput: (e) => { b.label = e.target.value; changed(); renderGrid(); } })),
-    el('label', {}, 'Farbe', color),
-    el('button', { type: 'button', onclick: () => { delete b.color; changed(); renderGrid(); renderInspector(); } }, 'Standardfarbe'),
+    el('label', {}, t('Beschriftung'), el('input', { id: 'label', value: b.label, maxLength: 40, oninput: (e) => { b.label = e.target.value; changed(); renderGrid(); } })),
+    el('label', {}, t('Farbe'), color),
+    el('button', { type: 'button', onclick: () => { delete b.color; changed(); renderGrid(); renderInspector(); } }, t('Standardfarbe')),
     ...iconSection(b),
-    el('h2', {}, 'Aktion'),
+    el('h2', {}, t('Aktion')),
     actionForm(b.action, false, renderInspector),
     el('div', { className: 'row actions' },
       testButton(b),
-      el('button', { type: 'button', onclick: () => duplicate(b) }, 'Duplizieren'),
-      twoClick('Löschen', 'Wirklich löschen?', () => remove(b))),
+      el('button', { type: 'button', onclick: () => duplicate(b) }, t('Duplizieren')),
+      twoClick(t('Löschen'), t('Wirklich löschen?'), () => remove(b))),
   );
 }
 
@@ -771,7 +809,7 @@ function fillIcons(query) {
     onclick: () => { $('icons').close(); pickIcon('set:' + name); },
   }, iconNode('set:' + name))));
   $('icon-count').textContent = matches.length > MAX_ICONS_SHOWN
-    ? `${MAX_ICONS_SHOWN} von ${matches.length} angezeigt, Suche verfeinern.` : `${matches.length} Icons`;
+    ? t`${MAX_ICONS_SHOWN} von ${matches.length} angezeigt, Suche verfeinern.` : t`${matches.length} Icons`;
 }
 
 function openIcons(pick) {
@@ -796,7 +834,7 @@ function render() {
   $('pin').value = config.pin;
   $('chef-url').value = config.chefUrl || '';
   $('chef-token').value = config.chefToken || '';
-  $('chef-token').placeholder = config.hasChefToken ? 'gespeichert (leer = behalten)' : 'vom Server';
+  $('chef-token').placeholder = config.hasChefToken ? t('gespeichert (leer = behalten)') : t('vom Server');
   applyAccent();
 }
 
@@ -807,27 +845,27 @@ let pairingOpen = false;
 
 function showPairing(p) {
   pairingOpen = p.open;
-  $('pair').textContent = p.open ? 'Kopplung abbrechen' : 'Kopplung starten';
+  $('pair').textContent = p.open ? t('Kopplung abbrechen') : t('Kopplung starten');
   const box = $('pairing');
   clearTimeout(pairingTimer);
   if (!p.open) {
-    box.replaceChildren(el('p', { class: 'hint' }, p.paired ? 'Handy wurde gekoppelt.' : p.pinSet ? '' : 'Erst eine PIN setzen und speichern.'));
+    box.replaceChildren(el('p', { class: 'hint' }, p.paired ? t('Handy wurde gekoppelt.') : p.pinSet ? '' : t('Erst eine PIN setzen und speichern.')));
     return;
   }
   const minutes = Math.floor(p.secondsLeft / 60);
   const seconds = String(p.secondsLeft % 60).padStart(2, '0');
   box.replaceChildren(
-    el('p', { class: 'hint' }, 'Code für das Handy:'),
+    el('p', { class: 'hint' }, t('Code für das Handy:')),
     el('p', { class: 'code' }, p.code),
-    el('p', { class: 'hint' }, `Noch ${minutes}:${seconds} gültig, höchstens 3 Fehlversuche.`),
-    el('p', { class: 'hint' }, p.apk ? 'App im Handy-Browser laden:' : 'Die App-Datei (APK) fehlt auf diesem PC.'),
+    el('p', { class: 'hint' }, t`Noch ${minutes}:${seconds} gültig, höchstens 3 Fehlversuche.`),
+    el('p', { class: 'hint' }, p.apk ? t('App im Handy-Browser laden:') : t('Die App-Datei (APK) fehlt auf diesem PC.')),
     ...(p.apk ? p.urls.map((url) => el('p', { class: 'url' }, url)) : []),
   );
   pairingTimer = setTimeout(() => attempt(async () => showPairing(await api('/api/pairing'))), 1000);
 }
 
 $('pair').addEventListener('click', () => attempt(async () => {
-  if (dirty) throw new Error('Erst speichern oder verwerfen.');
+  if (dirty) throw new Error(t('Erst speichern oder verwerfen.'));
   showPairing(await api('/api/pairing', 'POST', { open: !pairingOpen }));
 }));
 
@@ -842,7 +880,7 @@ $('plugins-close').addEventListener('click', () => { $('plugin-dialog').close();
 $('plugins-reload').addEventListener('click', () => attempt(async () => {
   await loadPlugins('/api/plugins/reload', 'POST');
   renderPlugins();
-  say('Plugins neu geladen');
+  say(t('Plugins neu geladen'));
 }));
 $('add-page').addEventListener('click', () => addPage(false));
 $('add-folder').addEventListener('click', () => addPage(true));
@@ -853,21 +891,29 @@ $('chef-token').addEventListener('input', (e) => { config.chefToken = e.target.v
 $('icon-search').addEventListener('input', (e) => fillIcons(e.target.value));
 $('icon-close').addEventListener('click', () => $('icons').close());
 
-const TOKEN_LABEL = $('token').textContent;
+const tokenLabel = () => t('Token neu erzeugen');
 let tokenTimer = null;
 $('token').addEventListener('click', () => attempt(async () => {
-  if (dirty) throw new Error('Erst speichern oder verwerfen.');
+  if (dirty) throw new Error(t('Erst speichern oder verwerfen.'));
   if (!tokenTimer) {
-    $('token').textContent = 'Wirklich? Handy wird getrennt';
-    tokenTimer = setTimeout(() => { tokenTimer = null; $('token').textContent = TOKEN_LABEL; }, 4000);
+    $('token').textContent = t('Wirklich? Handy wird getrennt');
+    tokenTimer = setTimeout(() => { tokenTimer = null; $('token').textContent = tokenLabel(); }, 4000);
     return;
   }
   clearTimeout(tokenTimer);
   tokenTimer = null;
-  $('token').textContent = TOKEN_LABEL;
+  $('token').textContent = tokenLabel();
   await api('/api/token', 'POST');
   await load();
-  say('Neues Token erzeugt');
+  say(t('Neues Token erzeugt'));
+}));
+
+$('lang').addEventListener('change', (e) => attempt(async () => {
+  useLanguage(await api('/api/language', 'PUT', { setting: e.target.value }));
+  render();
+  renderPlugins();
+  if (pairingOpen) showPairing(await api('/api/pairing'));
+  if (dirty) say(t('Nicht gespeicherte Änderungen')); else say(t('Geladen'));
 }));
 
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
@@ -879,6 +925,7 @@ addEventListener('keydown', (e) => {
 });
 
 (async () => {
+  await attempt(async () => { useLanguage(await api('/api/language')); });
   await attempt(async () => { iconSet = await (await fetch('/icons.json')).json(); });
   await load();
 })();

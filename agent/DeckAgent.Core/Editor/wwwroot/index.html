@@ -11,54 +11,55 @@
   <header>
     <h1>DeskPanel</h1>
     <p id="status" role="status" aria-live="polite"></p>
-    <button id="reload" type="button">Verwerfen</button>
-    <button id="save" type="button" class="primary" disabled>Speichern</button>
+    <button id="reload" type="button" data-i18n>Verwerfen</button>
+    <button id="save" type="button" class="primary" disabled data-i18n>Speichern</button>
   </header>
   <div id="errors" role="alert" hidden></div>
   <main>
-    <nav aria-label="Seiten und Einstellungen">
-      <h2>Seiten</h2>
+    <nav aria-label="Seiten und Einstellungen" data-i18n-aria-label>
+      <h2 data-i18n>Seiten</h2>
       <ul id="pages"></ul>
       <div class="row">
-        <button id="add-page" type="button">+ Seite</button>
-        <button id="add-folder" type="button">+ Ordner</button>
+        <button id="add-page" type="button" data-i18n>+ Seite</button>
+        <button id="add-folder" type="button" data-i18n>+ Ordner</button>
       </div>
-      <h2>Einstellungen</h2>
-      <label>Akzentfarbe <input id="accent" type="color"></label>
-      <label>PIN fürs Handy <input id="pin" inputmode="numeric" maxlength="8" placeholder="4–8 Ziffern" autocomplete="off"></label>
-      <button id="token" type="button">Token neu erzeugen</button>
-      <p class="hint">Danach muss das Handy neu gekoppelt werden.</p>
-      <h2>Server-Daten fürs Handy</h2>
-      <label>URL <input id="chef-url" type="url" maxlength="200" placeholder="https://…/panel.json (optional)" autocomplete="off"></label>
+      <h2 data-i18n>Einstellungen</h2>
+      <label><span data-i18n>Sprache</span> <select id="lang"><option value="auto" data-i18n>Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
+      <label><span data-i18n>Akzentfarbe</span> <input id="accent" type="color"></label>
+      <label><span data-i18n>PIN fürs Handy</span> <input id="pin" inputmode="numeric" maxlength="8" placeholder="4–8 Ziffern" data-i18n-placeholder autocomplete="off"></label>
+      <button id="token" type="button" data-i18n>Token neu erzeugen</button>
+      <p class="hint" data-i18n>Danach muss das Handy neu gekoppelt werden.</p>
+      <h2 data-i18n>Server-Daten fürs Handy</h2>
+      <label>URL <input id="chef-url" type="url" maxlength="200" placeholder="https://…/panel.json (optional)" data-i18n-placeholder autocomplete="off"></label>
       <label>Token <input id="chef-token" type="password" maxlength="200" autocomplete="new-password"></label>
-      <p class="hint">Wird beim Koppeln verschlüsselt ans Handy übergeben. http:// nur im privaten Netz; das Token geht dann unverschlüsselt durchs Netz.</p>
+      <p class="hint" data-i18n>Wird beim Koppeln verschlüsselt ans Handy übergeben. http:// nur im privaten Netz; das Token geht dann unverschlüsselt durchs Netz.</p>
       <h2>Plugins</h2>
-      <button id="plugins-open" type="button">Plugins verwalten</button>
-      <h2>Handy koppeln</h2>
-      <button id="pair" type="button">Kopplung starten</button>
+      <button id="plugins-open" type="button" data-i18n>Plugins verwalten</button>
+      <h2 data-i18n>Handy koppeln</h2>
+      <button id="pair" type="button" data-i18n>Kopplung starten</button>
       <div id="pairing" role="status" aria-live="polite"></div>
     </nav>
-    <section id="board" aria-label="Raster">
+    <section id="board" aria-label="Raster" data-i18n-aria-label>
       <div id="page-settings" class="row"></div>
       <div id="grid"></div>
-      <p class="hint">Leeres Feld anklicken: neuer Button. Ziehen: verschieben oder tauschen. Auf eine Seite links ziehen: dorthin verschieben.</p>
+      <p class="hint" data-i18n>Leeres Feld anklicken: neuer Button. Ziehen: verschieben oder tauschen. Auf eine Seite links ziehen: dorthin verschieben.</p>
     </section>
-    <aside id="inspector" aria-label="Button bearbeiten"></aside>
+    <aside id="inspector" aria-label="Button bearbeiten" data-i18n-aria-label></aside>
   </main>
   <dialog id="icons">
     <div class="row">
-      <input id="icon-search" type="search" placeholder="Icon suchen (englisch), z. B. music, mail, folder" aria-label="Icon suchen">
-      <button id="icon-close" type="button">Schließen</button>
+      <input id="icon-search" type="search" placeholder="Icon suchen (englisch), z. B. music, mail, folder" aria-label="Icon suchen" data-i18n-placeholder data-i18n-aria-label>
+      <button id="icon-close" type="button" data-i18n>Schließen</button>
     </div>
     <div id="icon-list"></div>
     <p class="hint" id="icon-count"></p>
   </dialog>
   <dialog id="plugin-dialog" aria-label="Plugins">
     <div class="row">
-      <button id="plugins-reload" type="button">Plugins neu laden</button>
-      <button id="plugins-close" type="button">Schließen</button>
+      <button id="plugins-reload" type="button" data-i18n>Plugins neu laden</button>
+      <button id="plugins-close" type="button" data-i18n>Schließen</button>
     </div>
-    <p class="hint">Ordner nach C:\ProgramData\DeskPanel\plugins kopieren (braucht Adminrechte), dann neu laden. Änderungen hier gelten nach „Speichern“.</p>
+    <p class="hint" data-i18n>Ordner nach C:\ProgramData\DeskPanel\plugins kopieren (braucht Adminrechte), dann neu laden. Änderungen hier gelten nach „Speichern“.</p>
     <div id="plugin-list"></div>
   </dialog>
   <script src="editor.js"></script>
