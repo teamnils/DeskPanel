@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- net10.0-windows is the original build. net10.0 is the Linux build: same code, the Windows only files are left out. -->
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <!-- System.Drawing for icons and the file dialog helper. -->
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
@@ -13,8 +16,14 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-windows'">
+    <!-- Windows only: Win32, NAudio, LibreHardwareMonitor, WMI, WinForms. Linux has Platform\Linux instead. -->
+    <Compile Remove="Actions\Audio.cs;Actions\ProgramToggle.cs;Actions\UserLauncher.cs;Actions\FilePicker.cs;ForegroundWatcher.cs;DiskUsage.cs;Icons.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DeckAgent.Tests" />

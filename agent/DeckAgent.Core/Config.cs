@@ -90,11 +90,13 @@ public sealed class DeckConfig
                         B("lock", 7, "Sperren", "set:lock", new() { Type = ActionTypes.Lock }),
                         B("taskmgr", 8, "Taskmanager", "set:activity", new() { Type = ActionTypes.Hotkey, Keys = "ctrl+shift+esc" }),
                         B("browser", 9, "Browser", "set:globe", new() { Type = ActionTypes.Url, Url = "https://www.google.com" }),
-                        B("notepad", 10, "Editor", "set:file-text", new() { Type = ActionTypes.Launch, Path = "notepad.exe" }),
+                        B("notepad", 10, "Editor", "set:file-text", new() { Type = ActionTypes.Launch, Path = OperatingSystem.IsWindows() ? "notepad.exe" : Platform.LinuxParsers.DefaultTextEditor(Platform.Tools.OnPath) }),
                         B("test", 11, "Test", "set:check", new()
                         {
                             Type = ActionTypes.Command,
-                            Command = "Add-Content -Path \"$env:TEMP\\deskpanel-test.txt\" -Value (Get-Date -Format o)",
+                            Command = OperatingSystem.IsWindows()
+                                ? "Add-Content -Path \"$env:TEMP\\deskpanel-test.txt\" -Value (Get-Date -Format o)"
+                                : "date -Iseconds >> \"${TMPDIR:-/tmp}/deskpanel-test.txt\"",
                         }),
                     ],
                 },

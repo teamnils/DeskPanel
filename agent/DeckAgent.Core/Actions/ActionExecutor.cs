@@ -16,6 +16,7 @@ public interface ISystemActions
     void Lock();
 }
 
+#if WINDOWS
 public sealed class WindowsActions : ISystemActions
 {
     public void Chord(IReadOnlyList<Key> keys) => InputSender.Chord(keys);
@@ -34,6 +35,7 @@ public sealed class WindowsActions : ISystemActions
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool LockWorkStation();
 }
+#endif
 
 public sealed class ActionExecutor(ISystemActions system)
 {

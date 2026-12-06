@@ -1,5 +1,7 @@
 using System.Diagnostics;
+#if WINDOWS
 using LibreHardwareMonitor.Hardware;
+#endif
 
 namespace DeckAgent.Core;
 
@@ -17,6 +19,7 @@ public interface IStatsSource : IDisposable
     PcStats Read();
 }
 
+#if WINDOWS
 /// <summary>
 /// LibreHardwareMonitor wrapper. Not thread-safe: call from one thread only.
 /// CPU temperature and clock need the PawnIO driver and admin rights.
@@ -122,3 +125,4 @@ public sealed class LhmStatsSource : IStatsSource
 
     public void Dispose() => _computer?.Close();
 }
+#endif

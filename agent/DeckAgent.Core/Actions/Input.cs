@@ -41,6 +41,7 @@ public static class InputSender
     public static readonly Key MediaNext = new(0xB0, true), MediaPrev = new(0xB1, true), MediaPlayPause = new(0xB3, true),
         VolumeMute = new(0xAD, true), VolumeDown = new(0xAE, true), VolumeUp = new(0xAF, true);
 
+#if WINDOWS
     private const uint KeyboardInput = 1, ExtendedKey = 0x1, KeyUp = 0x2, Unicode = 0x4;
 
     // One SendInput sequence at a time, so two buttons cannot interleave their keys.
@@ -109,4 +110,5 @@ public static class InputSender
 
     [DllImport("user32.dll")]
     private static extern uint MapVirtualKeyW(uint code, uint mapType);
+#endif
 }

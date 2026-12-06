@@ -4,5 +4,6 @@
     <Project Path="agent/DeckAgent.TestClient/DeckAgent.TestClient.csproj" />
     <Project Path="agent/DeckAgent.Tests/DeckAgent.Tests.csproj" />
     <Project Path="agent/DeckAgent/DeckAgent.csproj" />
+    <Project Path="agent/DeckAgent.Linux/DeckAgent.Linux.csproj" />
   </Folder>
 </Solution>

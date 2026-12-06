@@ -516,8 +516,17 @@ public sealed class PluginManager : IAsyncDisposable
                 file = Plugins.Manifest.Inside(folder, run.File) ?? throw new InvalidOperationException($"{run.File} fehlt");
                 if (file.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
                 {
-                    args.AddRange(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file]);
-                    file = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+                    if (OperatingSystem.IsWindows())
+                    {
+                        args.AddRange(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file]);
+                        file = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+                    }
+                    else
+                    {
+                        // Linux: needs PowerShell 7 (pwsh)
+                        args.AddRange(["-NoProfile", "-NonInteractive", "-File", file]);
+                        file = "pwsh";
+                    }
                 }
             }
             else file = run.Command!;

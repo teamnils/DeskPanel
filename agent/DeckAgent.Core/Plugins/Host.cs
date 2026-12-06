@@ -77,6 +77,7 @@ public sealed class DirectLauncher : IPluginLauncher
     }
 }
 
+#if WINDOWS
 /// <summary>
 /// For the elevated agent: a helper without admin rights is started with the shell's token and
 /// connects back over a pipe; it runs the plugin and relays the lines.
@@ -182,3 +183,4 @@ public sealed class HostLauncher : IPluginLauncher
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint clientProcessId);
 }
+#endif

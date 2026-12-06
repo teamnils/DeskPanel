@@ -23,6 +23,13 @@ public sealed class EditorServer : IAsyncDisposable
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromSeconds(60);
 
     private readonly ConfigStore _store;
+    private static IReadOnlyList<(string Id, string Name)> Microphones() =>
+#if WINDOWS
+        Actions.Audio.Microphones();
+#else
+        Platform.LinuxActions.Microphones();
+#endif
+
     private readonly IconStore _icons;
     private readonly ActionExecutor _executor;
     private readonly Func<string, Task> _navigate;
@@ -159,7 +166,7 @@ public sealed class EditorServer : IAsyncDisposable
             return Results.Json(new { revision = _store.Current.Revision });
         });
 
-        app.MapGet("/api/mics", () => Results.Json(Actions.Audio.Microphones().Select(m => new { id = m.Id, name = m.Name }), ConfigStore.Json));
+        app.MapGet("/api/mics", () => Results.Json(Microphones().Select(m => new { id = m.Id, name = m.Name }), ConfigStore.Json));
         app.MapGet("/api/plugins", () => Results.Json(PluginList(), ConfigStore.Json));
         app.MapPost("/api/plugins/reload", async () =>
         {
