@@ -70,6 +70,24 @@ object Panel {
     private var download: UpdateDownload? = null
     private val updater = Executors.newSingleThreadExecutor()
 
+    private val updateTimeout = Runnable {
+        download = null
+        updateStatus(Texts.get(app, R.string.update_timeout))
+    }
+
+    /** Without this a silent PC (older agent, lost message) would leave "loading" on the screen forever. */
+    private fun watchUpdate(ms: Long) {
+        main.removeCallbacks(updateTimeout)
+        if (ms > 0) main.postDelayed(updateTimeout, ms)
+    }
+
+    fun language(): String = store.language
+
+    /** Result of the Android installer, reported by InstallStatusReceiver. */
+    fun installFailed(detail: String?) {
+        updateStatus(Texts.get(app, R.string.update_install_failed) + (if (detail.isNullOrBlank()) "" else " ($detail)"))
+    }
+
     private fun updateStatus(text: String) {
         Log.i(TAG, "update: $text")
         publish(message("updateStatus").put("text", text))
@@ -78,23 +96,33 @@ object Panel {
     /** Asked for in the PIN protected settings; the file comes over the authenticated connection. */
     fun requestUpdate() {
         download = null
-        updateStatus(Texts.get(app, if (agent?.send(message("update")) == true) R.string.update_loading else R.string.update_pc_offline))
+        val sent = agent?.send(message("update")) == true
+        updateStatus(Texts.get(app, if (sent) R.string.update_loading else R.string.update_pc_offline))
+        if (sent) main.post { watchUpdate(15_000) }
     }
 
     private fun onUpdate(json: JSONObject) {
         updater.execute {
             try {
                 if (json.optString("type") == "updateInfo") {
-                    if (json.has("error")) updateStatus(json.optString("error")) else download = UpdateDownload(json)
+                    if (json.has("error")) {
+                        main.post { watchUpdate(0) }
+                        updateStatus(json.optString("error"))
+                    } else {
+                        download = UpdateDownload(json)
+                        main.post { watchUpdate(20_000) }
+                    }
                     return@execute
                 }
                 val current = download ?: return@execute
                 val file = current.add(json)
+                main.post { watchUpdate(if (file != null) 0 else 20_000) }
                 if (file != null) {
                     download = null
                     updateStatus(Updater.install(app, file))
                 }
             } catch (e: Exception) {
+                main.post { watchUpdate(0) }
                 download = null
                 Log.w(TAG, "update failed", e)
                 updateStatus(Texts.get(app, R.string.update_failed))

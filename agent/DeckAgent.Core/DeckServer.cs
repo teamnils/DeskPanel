@@ -447,7 +447,12 @@ public sealed class DeckServer : IAsyncDisposable
                 await client.SendAsync(new { type = "updateChunk", index = i, data = Convert.ToBase64String(apk, i * chunk, Math.Min(chunk, apk.Length - i * chunk)) });
             Log.Write($"update sent to the phone ({apk.Length} bytes)");
         }
-        catch (IOException e) { Log.Write($"sending the update failed: {e.Message}"); }
+        catch (Exception e)
+        {
+            // The phone must hear about it, or it waits for a file that never comes.
+            Log.Write($"sending the update failed: {e.Message}");
+            try { await client.SendAsync(new { type = "updateInfo", error = Lang.T("Kein gültiges Update auf dem PC.") }); } catch (Exception) { /* connection is gone */ }
+        }
         finally { client.Updating = false; }
     }
 

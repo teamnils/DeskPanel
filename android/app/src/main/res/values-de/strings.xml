@@ -8,4 +8,7 @@
     <string name="update_not_deskpanel">Das ist nicht DeskPanel.</string>
     <string name="update_current">Die App ist aktuell.</string>
     <string name="update_confirm">Bitte die Installation bestätigen.</string>
+    <string name="update_timeout">Keine Antwort beim Update. Ist die PC-App aktuell?</string>
+    <string name="update_allow_install">„Unbekannte Apps installieren“ für DeskPanel erlauben und es noch einmal versuchen.</string>
+    <string name="update_install_failed">Installation fehlgeschlagen.</string>
 </resources>

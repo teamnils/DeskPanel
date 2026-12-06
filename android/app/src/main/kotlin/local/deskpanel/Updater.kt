@@ -27,6 +27,12 @@ object Updater {
         if (info?.packageName != context.packageName) return Texts.get(context, R.string.update_not_deskpanel)
         if (offered <= current) return Texts.get(context, R.string.update_current)
 
+        // Android 8+: "install unknown apps" is a per-app switch. Without it the installer fails without a word.
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            val settings = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${context.packageName}"))
+            runCatching { context.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return Texts.get(context, R.string.update_allow_install)
+        }
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
@@ -54,7 +60,11 @@ class InstallStatusReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Log.i("DeskPanel", "update installed")
-            else -> Log.w("DeskPanel", "update failed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            else -> {
+                val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Log.w("DeskPanel", "update failed: $status $detail")
+                Panel.installFailed(detail)
+            }
         }
     }
 }

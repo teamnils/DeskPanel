@@ -142,6 +142,13 @@ class MainActivity : Activity() {
     }
 
     private inner class Bridge {
+        /** "auto", "de" or "en": the web page reads it before it draws anything. */
+        @JavascriptInterface
+        fun language(): String = Panel.language()
+
+        @JavascriptInterface
+        fun systemLanguage(): String = java.util.Locale.getDefault().language
+
         @JavascriptInterface
         fun post(json: String) {
             val message = try {
