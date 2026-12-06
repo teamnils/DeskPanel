@@ -60,6 +60,19 @@ the PC. A charger: the panel is meant to stay plugged in.
 To update later, unpack the new release and run `install.cmd` again. Your configuration and your own
 plugins stay.
 
+**Uninstalling:** if *Apps → Installed apps → DeskPanel → Uninstall* does not work, run the fallback
+script from the repository (or from the install folder). It asks for administrator rights, stops the
+agent and its helpers, removes the scheduled task, autostart entries, firewall rules, shortcuts and the
+*Apps & features* entry, and deletes the program folder. Locked files are removed on the next reboot.
+Your data (`config.json`, plugins, logs) is kept unless you answer yes or pass `-RemoveData`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall-deskpanel.ps1            # asks about your data
+powershell -ExecutionPolicy Bypass -File .\uninstall-deskpanel.ps1 -WhatIf    # only list what would be removed
+```
+
+The log is written to `%TEMP%\DeskPanel-uninstall.log`.
+
 | Location | Content |
 |---|---|
 | `C:\Program Files\DeskPanel` | agent and `DeskPanel.apk` |
