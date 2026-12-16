@@ -37,6 +37,8 @@ public sealed class DeckConfig
         accent = Accent,
         // Needed on the phone: the hidden exit has to work while the PC is off.
         pin = Pin,
+        // Follows the editor without pairing again. The token stays here: this link is not encrypted.
+        chefUrl = ChefUrl,
         startPage = StartPage,
         pluginPages,
         pluginWidgets,

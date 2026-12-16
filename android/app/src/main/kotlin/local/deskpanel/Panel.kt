@@ -365,6 +365,8 @@ object Panel {
                     val pin = json.optString("pin")
                     if (pin.isEmpty()) json.put("pin", store.pin) else store.pin = pin
                     store.config = json.toString()
+                    val url = json.optString("chefUrl").trim()
+                    main.post { followChefUrl(url) }
                 }
                 "state" -> lastState = json
                 "app" -> lastApp = json
@@ -415,6 +417,16 @@ object Panel {
     }
 
     /* ---------- status server ---------- */
+
+    /** The URL set in the PC editor wins. An empty one leaves the phone's own setting alone. */
+    private fun followChefUrl(url: String) {
+        if (url.isEmpty() || url == store.chefUrl) return
+        store.chefUrl = url
+        serverState = "connecting"
+        publish(settingsMessage())
+        publish(linkMessage())
+        scheduleChef()
+    }
 
     private fun scheduleChef() {
         chefTask?.cancel(false)

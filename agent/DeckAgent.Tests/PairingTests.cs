@@ -220,7 +220,10 @@ public sealed class PairingServerTests : IAsyncLifetime
         var shown = await Config();
         Assert.DoesNotContain("chef-secret", shown.ToJsonString());
         Assert.True((bool)shown["hasChefToken"]!);
-        Assert.DoesNotContain("chef", JsonSerializer.Serialize(_store.Current.PublicView(), ConfigStore.Wire));
+        var pushed = JsonSerializer.Serialize(_store.Current.PublicView(), ConfigStore.Wire);
+        Assert.Contains("\"chefUrl\":\"http://server.example/p\"", pushed);
+        Assert.DoesNotContain("chef-secret", pushed);
+        Assert.DoesNotContain("chefToken", pushed);
 
         await Save(c => c["accent"] = "#112233"); // an empty field keeps the token
         Assert.Equal("chef-secret", _store.Current.ChefToken);
