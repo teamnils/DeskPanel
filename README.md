@@ -165,6 +165,8 @@ The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 | `C:\ProgramData\DeskPanel\backups` | the last 10 versions of the configuration |
 | `C:\ProgramData\DeskPanel\plugins` | plugins (only administrators can write) |
 | `C:\ProgramData\DeskPanel\logs\agent.log` | log |
+| `C:\ProgramData\DeskPanel\logs\phone.log` | what the phone app reports about itself: crash stack traces, why it restarted, a dying WebView (sent when the phone connects) |
+| `C:\ProgramData\DeskPanel\logs\crash.log` | an error that stopped or nearly stopped the agent; after a crash the agent starts itself again at once |
 
 | Port | Purpose | Reachable from |
 |---|---|---|
@@ -271,6 +273,7 @@ works. The cable is not yet mounted in the final dock, and the push-out button i
 | Plugin shows an error | status under *Plugins verwalten*, details in `agent.log` |
 | PIN pad does not open | 5 taps on the clock, or hold it for 3 seconds |
 | App does not start after reboot | home app, app launch switches and battery optimisation |
+| The in-app update hangs or fails | The phone shows a link (`http://<PC>:8765/app`): open it in the phone browser, it works for 10 minutes after the update was requested |
 | In-app update says there is no valid update | the APK must be signed with the certificate the agent trusts, see [Build it yourself](#build-it-yourself) |
 | The phone cannot find the PC | Same Wi-Fi and same subnet? Router "client isolation" or a guest network blocks it. Enter the PC address under *Einstellungen*; the PC needs a private IPv4 address |
 | Windows Firewall prompt | Allow it for *Private* networks only. The installer already adds rules for TCP 8765 and UDP 8766 on the local subnet; if you denied the prompt, allow `DeckAgent.exe` under *Windows Security → Firewall → Allowed apps* |

@@ -43,6 +43,20 @@ public sealed class PluginManager : IAsyncDisposable
     // The newest event of each kind: what a plugin that starts later has to know.
     private readonly ConcurrentDictionary<string, JsonObject> _events = new();
 
+    /// <summary>
+    /// Tells the listeners one by one. A listener that throws (a closed connection, a bad value) is logged and
+    /// skipped: it must neither stop the others nor end the plugin's loop or the agent.
+    /// </summary>
+    private static void Raise(Delegate? handlers, string what, params object?[] arguments)
+    {
+        if (handlers is null) return;
+        foreach (var handler in handlers.GetInvocationList())
+        {
+            try { handler.DynamicInvoke(arguments); }
+            catch (Exception e) { Log.Write($"plugin event {what} failed: {(e as System.Reflection.TargetInvocationException)?.InnerException?.Message ?? e.Message}"); }
+        }
+    }
+
     /// <summary>Which permission an event needs; app names are more private than the rest.</summary>
     private static string Needed(string name) => name == "app" ? Permissions.Apps : Permissions.Events;
 
@@ -112,15 +126,19 @@ public sealed class PluginManager : IAsyncDisposable
             Log.Write($"plugins loaded: {next.Count}");
         }
         finally { _gate.Release(); }
-        Changed?.Invoke();
-        StatesChanged?.Invoke();
+        Raise(Changed, "changed");
+        Raise(StatesChanged, "states");
     }
 
     private void OnConfigChanged(DeckConfig config)
     {
-        foreach (var plugin in _plugins.Values) plugin.Apply(config);
-        Changed?.Invoke();
-        StatesChanged?.Invoke();
+        foreach (var plugin in _plugins.Values)
+        {
+            try { plugin.Apply(config); }
+            catch (Exception e) { Log.Write($"plugin {plugin.Id}: applying the settings failed: {e.Message}"); }
+        }
+        Raise(Changed, "changed");
+        Raise(StatesChanged, "states");
     }
 
     private Instance? Running(string id) => _plugins.TryGetValue(id, out var p) && p.Enabled ? p : null;
@@ -391,7 +409,8 @@ public sealed class PluginManager : IAsyncDisposable
                     Status = "Startet …";
                     _loop = Task.Run(async () =>
                     {
-                        await previous;
+                        // The old loop is over, however it ended; the new one must start anyway.
+                        try { await previous; } catch (Exception) { /* logged by the old loop */ }
                         await LoopAsync(stop.Token);
                     });
                 }
@@ -439,7 +458,8 @@ public sealed class PluginManager : IAsyncDisposable
                 Enabled = false;
                 loop = _loop;
             }
-            await loop;
+            try { await loop; }
+            catch (Exception e) { Log.Write($"plugin {id}: stopped after an error: {e.Message}"); }
         }
 
         private async Task LoopAsync(CancellationToken stop)
@@ -461,7 +481,7 @@ public sealed class PluginManager : IAsyncDisposable
                 if (DateTime.UtcNow - started > MaxRestart) delay = owner._timeouts.FirstRestart;
                 Status = Lang.F($"Fehler: {Clip(Scrub(problem), 200)} (neuer Versuch in {Math.Max(1, (int)delay.TotalSeconds)} s)");
                 Log.Write($"plugin {id}: {Scrub(problem)}");
-                owner.StatesChanged?.Invoke();
+                Raise(owner.StatesChanged, "states");
                 try { await Task.Delay(delay, stop); }
                 catch (OperationCanceledException) { break; }
                 delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaxRestart.Ticks));
@@ -554,7 +574,7 @@ public sealed class PluginManager : IAsyncDisposable
                     var next = new LiveState(active, Clip(Scrub(Text(m, "text")), 12));
                     if (States.TryGetValue(button, out var old) && old == next) break;
                     States[button] = next;
-                    owner.StatesChanged?.Invoke();
+                    Raise(owner.StatesChanged, "states");
                     break;
                 case "data" when m["data"] is { } data && (manifest!.Pages.Any(p => p.Id == Text(m, "page")) || manifest.Widgets.Any(w => w.Id == Text(m, "page"))):
                     var json = data.ToJsonString();
@@ -562,7 +582,7 @@ public sealed class PluginManager : IAsyncDisposable
                     var second = Environment.TickCount64 / 1000;
                     if (second != _dataWindow) (_dataWindow, _dataCount) = (second, 0);
                     if (json.Length > MaxData || ++_dataCount > 20 || _secrets.Any(json.Contains)) break;
-                    owner.PageData?.Invoke(PageId(id, Text(m, "page")!), data.DeepClone());
+                    Raise(owner.PageData, "page data", PageId(id, Text(m, "page")!), data.DeepClone());
                     break;
                 case "status":
                     StatusOk = m["ok"]?.GetValueKind() != JsonValueKind.False;
@@ -577,8 +597,8 @@ public sealed class PluginManager : IAsyncDisposable
                         button => _buttons.Contains($"\"{button}\""), wanted => owner.FindShowable(id, wanted));
                     if (denied is not null)
                         _ = SendAsync(new JsonObject { ["type"] = "denied", ["command"] = command, ["reason"] = denied });
-                    if (send is not null) owner.Command?.Invoke(send);
-                    if (changed) owner.StatesChanged?.Invoke();
+                    if (send is not null) Raise(owner.Command, "command", send);
+                    if (changed) Raise(owner.StatesChanged, "states");
                     break;
             }
             return type;

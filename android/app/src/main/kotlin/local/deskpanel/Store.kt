@@ -18,6 +18,18 @@ class Store(context: Context) {
     var token: String
         get() = text("token")
         set(value) = put("token", value)
+
+    /** The PC address that answered last (the one typed in the settings may be empty or outdated). */
+    var lastHost: String
+        get() = text("lastHost")
+        set(value) = put("lastHost", value)
+    var lastPort: Int
+        get() = prefs.getInt("lastPort", 0)
+        set(value) = prefs.edit().putInt("lastPort", value).apply()
+
+    /** Names this installation to the PC, so that a reconnect replaces the old, possibly half dead connection. */
+    val device: String
+        get() = text("device").ifEmpty { java.util.UUID.randomUUID().toString().also { put("device", it) } }
     var chefUrl: String
         get() = text("chefUrl")
         set(value) = put("chefUrl", value)
@@ -44,6 +56,11 @@ class Store(context: Context) {
     var askedAdmin: Boolean
         get() = prefs.getBoolean("askedAdmin", false)
         set(value) = prefs.edit().putBoolean("askedAdmin", value).apply()
+
+    /** The "keep running" question of Android is asked once. */
+    var askedBattery: Boolean
+        get() = prefs.getBoolean("askedBattery", false)
+        set(value) = prefs.edit().putBoolean("askedBattery", value).apply()
 
     var keepScreenOn: Boolean
         get() = prefs.getBoolean("keepScreenOn", false)

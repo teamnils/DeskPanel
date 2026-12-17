@@ -15,13 +15,13 @@ public sealed class DeckClient : IDisposable
     public async Task ConnectAsync(Uri url, CancellationToken ct) => await _socket.ConnectAsync(url, ct);
 
     /// <returns>true only if both sides proved they know the token.</returns>
-    public async Task<bool> AuthenticateAsync(string token, CancellationToken ct)
+    public async Task<bool> AuthenticateAsync(string token, CancellationToken ct, string? device = null)
     {
         var hello = await ReceiveAsync(ct);
         if (hello is null) return false;
         var nonce = hello.Value.GetProperty("nonce").GetString()!;
         var cnonce = Auth.NewNonce();
-        await SendAsync(new { type = "auth", cnonce, proof = Auth.ClientProof(token, nonce, cnonce) }, ct);
+        await SendAsync(new { type = "auth", cnonce, proof = Auth.ClientProof(token, nonce, cnonce), device }, ct);
         var ok = await ReceiveAsync(ct);
         return ok is { } m && m.GetProperty("type").GetString() == "auth_ok"
                && Auth.Matches(Auth.ServerProof(token, nonce, cnonce), m.GetProperty("proof").GetString());

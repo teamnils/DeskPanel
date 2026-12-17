@@ -27,6 +27,11 @@ internal static class Program
         Lang.Init(dataDir);
         if (Option(args, "--selftest") is { } report) return SelfTest.Run(report);
 
+        // An agent that was started by a crashed one (see CrashGuard) waits for the dead one's lock.
+        var restarts = CrashGuard.Restarts(ref args);
+        Log.Init(dataDir);
+        CrashGuard.Install(args, restarts);
+
         // Only one agent per desktop session, development copies included: two tray icons look alike.
         Mutex single;
         bool first;
@@ -34,6 +39,7 @@ internal static class Program
         // The running agent is elevated and this one is not: its lock cannot even be opened.
         catch (UnauthorizedAccessException) { return 0; }
         using var held = single;
+        if (!first && restarts > 0) first = CrashGuard.TakeOver(single);
         if (!first) return 0;
 
         try
@@ -43,6 +49,10 @@ internal static class Program
             var config = store.LoadOrCreate();
             var loopback = args.Contains("--loopback");
             Log.Write($"agent starting, elevated={Environment.IsPrivilegedProcess}");
+
+            // Only for checking the restart after a crash by hand: a development run (--loopback) can be told to fail.
+            if (loopback && Option(args, "--crash-after") is { } crashAfter && int.TryParse(crashAfter, out var seconds))
+                _ = Task.Delay(TimeSpan.FromSeconds(seconds)).ContinueWith(_ => new Thread(() => throw new InvalidOperationException("test crash")).Start());
 
             var executor = new ActionExecutor(new WindowsActions());
             var server = new DeckServer(store, executor, new LhmStatsSource(),
@@ -54,7 +64,9 @@ internal static class Program
             var plugins = new PluginManager(Path.Combine(dataDir, "plugins"), store, launcher);
             executor.RunPlugin = (a, ct) => plugins.RunActionAsync(a.Plugin ?? "", a.PluginAction ?? "", a.Params, ct);
             server.Plugins = plugins;
-            Task.Run(plugins.ReloadAsync);
+            _ = Task.Run(plugins.ReloadAsync).ContinueWith(
+                t => Log.WriteTo("crash.log", $"plugins could not be loaded: {t.Exception!.GetBaseException()}"),
+                TaskContinuationOptions.OnlyOnFaulted);
             using var discovery = new DiscoveryResponder(config.DiscoveryPort, server.Port, loopback);
 
             var editor = new EditorServer(store, new IconStore(dataDir), executor, server.NavigateAsync,
@@ -77,6 +89,7 @@ internal static class Program
         catch (Exception e)
         {
             Log.Write($"fatal: {e}");
+            Log.WriteTo("crash.log", $"fatal while starting: {e}");
             MessageBox.Show(Lang.F($"DeckAgent konnte nicht starten:\n{e.Message}"), "DeskPanel", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

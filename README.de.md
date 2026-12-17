@@ -129,6 +129,8 @@ Das Protokoll steht in `%TEMP%\DeskPanel-uninstall.log`.
 | `C:\ProgramData\DeskPanel\backups` | die letzten 10 Versionen der Konfiguration |
 | `C:\ProgramData\DeskPanel\plugins` | Plugins (nur Administratoren dürfen schreiben) |
 | `C:\ProgramData\DeskPanel\logs\agent.log` | Protokoll |
+| `C:\ProgramData\DeskPanel\logs\phone.log` | was die Handy-App über sich meldet: Absturz-Stacktraces, Neustart-Gründe, ein abgestürzter WebView (wird beim Verbinden gesendet) |
+| `C:\ProgramData\DeskPanel\logs\crash.log` | ein Fehler, der den Agent beendet oder fast beendet hat; nach einem Absturz startet er sich sofort selbst neu |
 
 | Port | Zweck | Erreichbar von |
 |---|---|---|
@@ -229,6 +231,7 @@ Laden funktioniert. Das Kabel ist im fertigen Dock noch nicht verlegt, der Auswu
 | *Server offline* | Ist die URL vom Handy erreichbar? `http://` geht nur mit privaten Adressen. Richtiges Token? |
 | Keine CPU-Temperatur | PawnIO installiert? Agent über seine geplante Aufgabe gestartet (braucht Administratorrechte)? |
 | Ein Button tut nichts | `agent.log`; im Editor **Testen** |
+| Das Update in der App hängt oder scheitert | Die App zeigt einen Link (`http://<PC>:8765/app`): im Handy-Browser öffnen, er gilt 10 Minuten nach der Update-Anfrage |
 | Plugin zeigt Fehler | Status unter *Plugins verwalten*, Details in `agent.log` |
 | PIN-Feld öffnet sich nicht | 5 Taps auf die Uhr oder 3 Sekunden halten |
 | App startet nach Neustart nicht | Start-App, App-Start-Schalter und Akku-Optimierung |

@@ -40,6 +40,12 @@ public sealed class DiscoveryResponder : IDisposable
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
             catch (SocketException) { /* e.g. ICMP port unreachable from a client that left */ }
+            catch (Exception e)
+            {
+                // Without this the listener would end silently and the phone could never find the PC again.
+                Log.Write($"discovery: {e.GetType().Name}: {e.Message}");
+                try { await Task.Delay(1000, _stop.Token); } catch (OperationCanceledException) { break; }
+            }
         }
     }
 

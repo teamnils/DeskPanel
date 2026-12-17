@@ -42,8 +42,16 @@ public sealed class DeckServer : IAsyncDisposable
     private WebApplication? _app;
     private Thread? _statsThread;
     private int _connections;
+    private long _apkOpenUntil;
 
     public int Port { get; private set; }
+
+    /// <summary>
+    /// A phone that asked for its update may fetch the APK with its browser for a while: the fallback
+    /// if the transfer inside the app does not work. Pairing opens the same download (see ServeApkAsync).
+    /// </summary>
+    public static readonly TimeSpan ApkWindow = TimeSpan.FromMinutes(10);
+    private bool ApkDownloadOpen => Environment.TickCount64 < Interlocked.Read(ref _apkOpenUntil);
 
     /// <summary>Opened from the editor; while closed nothing can be paired or downloaded.</summary>
     public PairingWindow Pairing { get; } = new();
@@ -177,6 +185,14 @@ public sealed class DeckServer : IAsyncDisposable
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, _stop.Token);
             var client = new Client(socket);
             var result = await AuthenticateAsync(client, key, linked.Token);
+            if (result == Login.Aborted)
+            {
+                // Nobody proved or failed anything: a phone that came in a bad moment of its Wi-Fi must not
+                // count as a guesser, or its own retries would lock it out.
+                Log.Write($"login from {key} not completed");
+                await client.CloseAsync(WebSocketCloseStatus.NormalClosure, "no login");
+                return;
+            }
             if (result == Login.Failed)
             {
                 _throttle.Fail(key);
@@ -206,7 +222,7 @@ public sealed class DeckServer : IAsyncDisposable
     {
         var ip = ctx.Connection.RemoteIpAddress;
         if (!IpFilter.IsAllowed(ip)) { Reject(ctx, 403, $"rejected download from {ip}"); return; }
-        if (Pairing.Current is null || !File.Exists(_options.ApkPath))
+        if ((Pairing.Current is null && !ApkDownloadOpen) || !File.Exists(_options.ApkPath))
         {
             Reject(ctx, 404, $"download refused for {ip}: pairing closed or no APK");
             return;
@@ -224,7 +240,7 @@ public sealed class DeckServer : IAsyncDisposable
         Log.Write(reason);
     }
 
-    private enum Login { Failed, Authenticated, Paired }
+    private enum Login { Failed, Authenticated, Paired, Aborted }
 
     /// <summary>The next message, or null if none arrives in time.</summary>
     private async Task<JsonDocument?> ReceiveInTimeAsync(Client client, CancellationToken ct)
@@ -246,7 +262,7 @@ public sealed class DeckServer : IAsyncDisposable
         try
         {
             using var message = await ReceiveInTimeAsync(client, ct);
-            if (message is null) return Login.Failed;
+            if (message is null) return Login.Aborted;
             var root = message.RootElement;
             if (Str(root, "type") == "pair_start") return await PairAsync(client, key, root, ct);
             if (Str(root, "type") != "auth" || Str(root, "cnonce") is not { Length: >= 16 and <= 64 } cnonce) return Login.Failed;
@@ -254,9 +270,15 @@ public sealed class DeckServer : IAsyncDisposable
             if (!Auth.Matches(Auth.ClientProof(token, nonce, cnonce), Str(root, "proof"))) return Login.Failed;
             await client.SendAsync(new { type = "auth_ok", proof = Auth.ServerProof(token, nonce, cnonce) });
             client.Token = token;
+            // An id of the installation lets a reconnecting phone replace its own half dead connection.
+            client.Device = Str(root, "device") is { Length: > 0 and <= 64 } device ? device : "";
             return Login.Authenticated;
         }
-        catch (Exception e) when (e is OperationCanceledException or JsonException or WebSocketException or FormatException)
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException)
+        {
+            return Login.Aborted;
+        }
+        catch (Exception e) when (e is JsonException or FormatException)
         {
             return Login.Failed;
         }
@@ -302,6 +324,7 @@ public sealed class DeckServer : IAsyncDisposable
     {
         _clients[client] = 0;
         Log.Write($"client connected {key}");
+        ReplaceEarlier(client);
         PublishPhones();
         try
         {
@@ -314,7 +337,12 @@ public sealed class DeckServer : IAsyncDisposable
                 if (message is null) break;
                 // A regenerated token drops sessions that logged in with the old one.
                 if (client.Token != _store.Current.Token) break;
-                Handle(client, message.RootElement, ct);
+                try { Handle(client, message.RootElement, ct); }
+                // One odd message must not end the connection (and with it the phone's page).
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    Log.Write($"message of type '{Str(message.RootElement, "type")}' from {key} failed: {e.GetType().Name}: {e.Message}");
+                }
             }
         }
         catch (JsonException)
@@ -329,6 +357,18 @@ public sealed class DeckServer : IAsyncDisposable
             PublishPhones();
             await client.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye");
             Log.Write($"client disconnected {key}");
+        }
+    }
+
+    /// <summary>The same installation connects again: the old connection may be half dead, and is gone for good now.</summary>
+    private void ReplaceEarlier(Client current)
+    {
+        if (current.Device.Length == 0) return;
+        foreach (var other in _clients.Keys.Where(c => c != current && c.Device == current.Device))
+        {
+            Log.Write("earlier connection of the same phone replaced");
+            _clients.TryRemove(other, out _);
+            other.Abort();
         }
     }
 
@@ -369,8 +409,16 @@ public sealed class DeckServer : IAsyncDisposable
                 if (macro is not null || view?.Id is not null)
                     _plugins?.Publish("page", new() { ["page"] = onScreen, ["name"] = macro?.Name ?? view!.Value.Name });
                 break;
+            // The phone's heartbeat: it notices a vanished PC by missing answers.
+            case "ping":
+                _ = client.SendAsync(new { type = "pong" });
+                break;
+            case "report" when Str(m, "kind") is { } kind && Str(m, "text") is { } text:
+                if (client.AllowReport()) WritePhoneReport(client, kind, text, Num(m, "at"));
+                break;
             case "update" when !client.Updating:
                 client.Updating = true;
+                Interlocked.Exchange(ref _apkOpenUntil, Environment.TickCount64 + (long)ApkWindow.TotalMilliseconds);
                 _ = SendUpdateAsync(client);
                 break;
             case "pluginPage" when Str(m, "page") is { } page:
@@ -425,6 +473,20 @@ public sealed class DeckServer : IAsyncDisposable
                 Log.Write("ignored unknown message");
                 break;
         }
+    }
+
+    /// <summary>What the app tells about itself: crashes, restarts, a dying WebView. Nothing else is written.</summary>
+    private static void WritePhoneReport(Client client, string kind, string text, long? at)
+    {
+        static string Clean(string value, int max)
+        {
+            var clipped = value.Length > max ? value[..max] : value;
+            return new string(clipped.Select(c => c is '\n' or '\t' || !char.IsControl(c) ? c : ' ').ToArray()).Trim();
+        }
+        var when = at is > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(at.Value).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss") : "?";
+        var body = Clean(text, 3000).Replace("\n", Environment.NewLine + "    ");
+        Log.WriteTo("phone.log", $"[{Clean(kind, 24)}] phone time {when}: {body}");
+        Log.Write($"phone reported: {Clean(kind, 24)} (details in phone.log)");
     }
 
     /// <summary>The new app, only if it is intact and signed with the release key.</summary>
@@ -589,6 +651,7 @@ public sealed class DeckServer : IAsyncDisposable
     {
         private readonly SemaphoreSlim _sendGate = new(1, 1);
         public string Token { get; set; } = "";
+        public string Device { get; set; } = "";
         public volatile bool ScreenOn;
         /// <summary>The plugin page this phone is showing.</summary>
         public volatile string? OpenPage;
@@ -605,6 +668,19 @@ public sealed class DeckServer : IAsyncDisposable
             if (second != _moveSecond) (_moveSecond, _moves) = (second, 0);
             return ++_moves <= 40;
         }
+        private long _reportMinute;
+        private int _reports;
+        /// <summary>At most 40 reports a minute: a crash loop must not fill the disk.</summary>
+        public bool AllowReport()
+        {
+            var minute = Environment.TickCount64 / 60_000;
+            if (minute != _reportMinute) (_reportMinute, _reports) = (minute, 0);
+            return ++_reports <= 40;
+        }
+
+        /// <summary>Ends the connection without waiting for the other side (it may not answer).</summary>
+        public void Abort() => socket.Abort();
+
         public string LastMic { get; set; } = "";
         public (long, bool)? Battery { get; set; }
 

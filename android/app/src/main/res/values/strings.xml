@@ -10,5 +10,6 @@
     <string name="update_confirm">Please confirm the installation.</string>
     <string name="update_timeout">Update timed out. Is the PC app up to date?</string>
     <string name="update_allow_install">Allow "Install unknown apps" for DeskPanel, then try again.</string>
+    <string name="update_manual">Or open in the phone browser: %1$s</string>
     <string name="update_install_failed">Installation failed.</string>
 </resources>

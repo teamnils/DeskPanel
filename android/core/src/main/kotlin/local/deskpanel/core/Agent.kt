@@ -43,11 +43,15 @@ private open class QueuedSocket(address: Address) : WebSocketClient(URI("ws://${
     val closed = CountDownLatch(1)
     @Volatile var closeCode = 0
 
+    /** When anything last arrived: the heartbeat of a connection that may be half dead. */
+    @Volatile var lastReceived = System.nanoTime()
+
     /** Set once the handshake is done; later messages go here instead of the queue. */
     @Volatile var sink: ((String) -> Unit)? = null
 
     override fun onOpen(handshake: ServerHandshake) {}
     override fun onMessage(message: String) {
+        lastReceived = System.nanoTime()
         val target = sink
         if (target != null) target(message) else queue.put(message)
     }
@@ -67,23 +71,46 @@ private open class QueuedSocket(address: Address) : WebSocketClient(URI("ws://${
 }
 
 /**
- * Keeps one authenticated connection to the agent, reconnecting with backoff.
- * Callbacks arrive on background threads.
+ * Keeps one authenticated connection to the agent. Callbacks arrive on background threads.
+ *
+ * Getting back quickly is the point: short timeouts, a capped backoff of a few seconds, the address that
+ * worked last tried first, and a heartbeat that notices a PC which vanished without closing the socket.
  */
 class AgentClient(
     private val settings: () -> Target?,
     private val listener: Listener,
-    private val discover: () -> Address? = { Discovery.find() },
+    private val discover: () -> Address? = { Discovery.find(timeoutMs = 800) },
+    private val tuning: Tuning = Tuning(),
+    /** True while the heartbeat should run (screen on); with the screen off the phone sleeps and must not be woken for it. */
+    private val fast: () -> Boolean = { true },
 ) {
-    /** host may be empty: then the agent is searched on the LAN. */
-    data class Target(val host: String, val port: Int, val token: String)
+    /**
+     * @param host may be empty: then the last address that worked is used, or the agent is searched on the LAN.
+     * @param last the address that worked the last time (the app keeps it), or null.
+     * @param device an id of this installation, so the agent can replace this phone's old connection.
+     */
+    data class Target(val host: String, val port: Int, val token: String, val last: Address? = null, val device: String = "")
+
+    data class Tuning(
+        val connectMs: Long = 2500,
+        val stepMs: Long = 2500,
+        val firstDelayMs: Long = 300,
+        val minDelayMs: Long = 500,
+        val maxDelayMs: Long = 3000,
+        val pingMs: Long = 1000,
+        val deadMs: Long = 3500,
+    )
 
     interface Listener {
-        /** "connecting", "online" or "offline" */
+        /** "connecting", "online" or "offline"; only changes are reported. */
         fun onState(state: String)
         fun onMessage(json: JSONObject)
         /** The agent refused the token: pairing is needed again. */
         fun onUnauthorized() {}
+        /** This address answered and proved itself: worth trying first next time. */
+        fun onAddress(address: Address) {}
+        /** Something unexpected inside the client or in [onMessage]; the connection carries on. */
+        fun onFault(where: String, error: Throwable) {}
     }
 
     private val lock = Object()
@@ -92,6 +119,7 @@ class AgentClient(
     @Volatile private var online = false
     private var thread: Thread? = null
     private var wake = false
+    private var reported = ""
 
     fun start() {
         if (running) return
@@ -132,50 +160,72 @@ class AgentClient(
         }
     }
 
+    private fun state(value: String) {
+        if (value == reported) return
+        reported = value
+        listener.onState(value)
+    }
+
     private fun loop() {
-        var delay = 1000L
-        var first = true
+        var delay = tuning.minDelayMs
+        var failures = 0
         while (running) {
             synchronized(lock) { wake = false }
             val target = settings()
+            var afterLoss = false
             if (target == null) {
-                listener.onState("offline")
+                state("offline")
             } else {
-                if (first) listener.onState("connecting")
-                if (session(target)) delay = 1000L
-                if (running) listener.onState("offline")
+                state(if (reported.isEmpty()) "connecting" else reported)
+                if (session(target, failures)) {
+                    failures = 0
+                    afterLoss = true
+                    delay = tuning.firstDelayMs
+                } else failures++
+                if (running) state("offline")
             }
-            first = false
             synchronized(lock) {
                 if (running && !wake) lock.wait(delay)
-                // At most 10 s, so that a started PC is found (and the display woken) quickly; one try, no polling loop.
-                delay = if (wake) 1000L else minOf(delay * 2, 10_000L)
+                // Short and capped, so that a PC that is back is found within seconds. One try per round, no polling loop.
+                delay = if (wake) tuning.minDelayMs else if (afterLoss) tuning.minDelayMs else minOf(delay * 2, tuning.maxDelayMs)
             }
         }
     }
 
+    /**
+     * Where to connect: what the user entered first. If that keeps failing the PC may have a new address
+     * (router change), so every other try the LAN is asked, and the address that worked last is the fallback.
+     */
+    private fun address(target: Target, failures: Int): Address? {
+        val configured = if (target.host.isNotEmpty()) Address(target.host, target.port) else null
+        val remembered = target.last
+        if (failures >= 2 && failures % 2 == 0) discover()?.let { return it }
+        if (configured != null) return if (failures >= 3 && remembered != null && failures % 2 == 1) remembered else configured
+        return remembered ?: discover()
+    }
+
     /** @return true if the connection got as far as being authenticated. */
-    private fun session(target: Target): Boolean {
-        val address = if (target.host.isNotEmpty()) Address(target.host, target.port) else discover() ?: return false
+    private fun session(target: Target, failures: Int): Boolean {
+        val address = address(target, failures) ?: return false
         var current: QueuedSocket? = null
         return try {
             val ws = QueuedSocket(address)
             current = ws
-            // Ping, so that a PC that vanished without closing is noticed. Not shorter: the phone's
-            // Wi-Fi power saving delays answers, which looked like a lost PC.
+            // The library's own ping stays as the slow check; the quick one is ours (see watch).
             ws.connectionLostTimeout = 15
             socket = ws
-            if (!ws.connectBlocking(4, TimeUnit.SECONDS)) return false
-            if (!authenticate(ws, target.token)) return false
+            if (!ws.connectBlocking(tuning.connectMs, TimeUnit.MILLISECONDS)) return false
+            if (!authenticate(ws, target)) return false
             online = true
-            listener.onState("online")
+            listener.onAddress(address)
+            state("online")
             // Deliver what arrived during the switch, then go direct.
             ws.sink = { message -> deliver(message) }
             while (true) {
                 val queued = ws.queue.poll() ?: break
                 if (queued.startsWith("{")) deliver(queued)
             }
-            ws.closed.await()
+            watch(ws)
             true
         } catch (e: Exception) {
             false
@@ -186,30 +236,54 @@ class AgentClient(
         }
     }
 
+    /** Waits until the connection ends. While the screen is on, a connection that stays silent is cut. */
+    private fun watch(ws: QueuedSocket) {
+        var lastPing = 0L
+        var wasFast = false
+        while (!ws.closed.await(250, TimeUnit.MILLISECONDS)) {
+            val now = System.nanoTime()
+            val quick = fast()
+            if (quick && !wasFast) ws.lastReceived = now // it was not asked while the screen was off
+            wasFast = quick
+            if (!quick) continue
+            if ((now - ws.lastReceived) / 1_000_000 > tuning.deadMs) {
+                ws.close()
+                return
+            }
+            if ((now - lastPing) / 1_000_000 >= tuning.pingMs) {
+                lastPing = now
+                try { ws.send("{\"type\":\"ping\"}") } catch (e: Exception) { ws.close(); return }
+            }
+        }
+    }
+
     private fun deliver(message: String) {
         try {
             listener.onMessage(JSONObject(message))
         } catch (e: org.json.JSONException) {
             // not a message of ours
+        } catch (e: Exception) {
+            // The reader thread must survive whatever a handler does with a message.
+            try { listener.onFault("message", e) } catch (ignored: Exception) {}
         }
     }
 
-    private fun authenticate(ws: QueuedSocket, token: String): Boolean {
-        val hello = ws.next() ?: return false
+    private fun authenticate(ws: QueuedSocket, target: Target): Boolean {
+        val hello = ws.next(tuning.stepMs) ?: return false
         val nonce = hello.optString("nonce")
         val cnonce = Auth.newNonce()
-        ws.send(
-            JSONObject().put("type", "auth").put("cnonce", cnonce)
-                .put("proof", Auth.clientProof(token, nonce, cnonce)).toString(),
-        )
-        val answer = ws.next()
+        val auth = JSONObject().put("type", "auth").put("cnonce", cnonce)
+            .put("proof", Auth.clientProof(target.token, nonce, cnonce))
+        if (target.device.isNotEmpty()) auth.put("device", target.device)
+        ws.send(auth.toString())
+        val answer = ws.next(tuning.stepMs)
         if (answer == null) {
             if (ws.closeCode == 4001) listener.onUnauthorized()
             return false
         }
         // Without this check anything on the LAN could pose as the PC.
         return answer.optString("type") == "auth_ok" &&
-            Auth.matches(Auth.serverProof(token, nonce, cnonce), answer.optString("proof"))
+            Auth.matches(Auth.serverProof(target.token, nonce, cnonce), answer.optString("proof"))
     }
 }
 

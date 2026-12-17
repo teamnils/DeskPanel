@@ -103,7 +103,8 @@ public sealed class ServerTests : IAsyncLifetime
         await client.ConnectAsync(Url, Ct);
         await client.ReceiveAsync(Ct);
         Assert.Null(await client.ReceiveAsync(Ct));
-        Assert.Equal((WebSocketCloseStatus)4001, client.CloseStatus);
+        // Not 4001 ("unauthorized"): nobody was refused, a slow phone must not be told to pair again.
+        Assert.Equal(WebSocketCloseStatus.NormalClosure, client.CloseStatus);
     }
 
     [Fact]

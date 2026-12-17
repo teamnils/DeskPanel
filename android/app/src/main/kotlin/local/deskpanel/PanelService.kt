@@ -28,9 +28,23 @@ class PanelService : Service() {
         Panel.start(this)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // No intent: the system started this service again after it had ended the process. Without the
+        // window the phone would show its launcher and the dock stays dark until somebody opens the app.
+        if (intent == null) {
+            Reports.event("service restarted by the system")
+            MainActivity.bringToFront(this)
+        }
+        return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Reports.event("app removed from the recent apps")
+        super.onTaskRemoved(rootIntent)
+    }
 
     override fun onDestroy() {
+        Reports.event("service destroyed")
         Panel.stop()
         super.onDestroy()
     }

@@ -288,6 +288,20 @@ public sealed class PluginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_listener_that_throws_neither_stops_the_restart_nor_reaches_the_agent()
+    {
+        Log.Init(_dir.Path);
+        _plugins.StatesChanged += () => throw new InvalidOperationException("listener broke");
+        _plugins.Changed += () => throw new InvalidOperationException("listener broke too");
+        var marker = Path.Combine(_dir.Path, "starts.txt");
+        Script("again", $"Add-Content -Path '{marker}' -Value x; [Console]::Out.WriteLine('{{\"type\":\"ready\"}}'); exit 1");
+        Enable("again");
+        await _plugins.ReloadAsync(); // raises both events: must not throw
+        await WaitUntil(() => File.Exists(marker) && new FileInfo(marker).Length >= 9, "third start despite the failing listener");
+        Assert.Contains("listener broke", string.Concat(Directory.GetFiles(Path.Combine(_dir.Path, "logs")).Select(File.ReadAllText)));
+    }
+
+    [Fact]
     public async Task Secrets_reach_the_plugin_but_neither_phone_editor_nor_log()
     {
         Log.Init(_dir.Path);

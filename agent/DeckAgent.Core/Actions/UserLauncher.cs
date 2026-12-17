@@ -65,8 +65,10 @@ public static class UserLauncher
             payload = File.ReadAllText(handover);
             File.Delete(handover);
         }
-        var req =JsonSerializer.Deserialize<ShellRequest>(Convert.FromBase64String(payload))!;
-        StartShell(req.File, req.Args);
+        var req = JsonSerializer.Deserialize<ShellRequest>(Convert.FromBase64String(payload))!;
+        // A program that cannot be started is an exit code, not an unhandled exception with a Windows error report.
+        try { StartShell(req.File, req.Args); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return 3; }
         return 0;
     }
 

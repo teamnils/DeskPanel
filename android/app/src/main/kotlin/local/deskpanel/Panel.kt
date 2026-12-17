@@ -35,6 +35,9 @@ import java.util.concurrent.TimeUnit
 object Panel {
     private const val TAG = "DeskPanel"
     private const val CHEF_SECONDS = 30L
+    /** A connection that is back within this time is never shown as lost: the screen stays as it is. */
+    private const val OFFLINE_SHOW_MS = 1500L
+    private const val ALIVE_SECONDS = 60L
     private val INPUT_KINDS = setOf("tap", "right", "down", "move", "up", "scroll")
 
     private lateinit var app: Context
@@ -44,6 +47,7 @@ object Panel {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val pairing = Executors.newSingleThreadExecutor()
     private var chefTask: ScheduledFuture<*>? = null
+    private var aliveTask: ScheduledFuture<*>? = null
     private val pressed = ConcurrentHashMap<Long, Long>()
 
     @Volatile private var pcState = "connecting"
@@ -72,7 +76,15 @@ object Panel {
 
     private val updateTimeout = Runnable {
         download = null
-        updateStatus(Texts.get(app, R.string.update_timeout))
+        updateStatus(Texts.get(app, R.string.update_timeout) + manualDownload())
+    }
+
+    /** If the transfer inside the app does not work: the PC offers the same file to the phone's browser for a while. */
+    private fun manualDownload(): String {
+        val host = store.lastHost.ifEmpty { store.agentHost }
+        if (host.isEmpty()) return ""
+        val port = if (store.lastHost.isEmpty()) store.agentPort else store.lastPort.takeIf { it > 0 } ?: store.agentPort
+        return " " + Texts.get(app, R.string.update_manual, "http://$host:$port/app")
     }
 
     /** Without this a silent PC (older agent, lost message) would leave "loading" on the screen forever. */
@@ -85,6 +97,7 @@ object Panel {
 
     /** Result of the Android installer, reported by InstallStatusReceiver. */
     fun installFailed(detail: String?) {
+        if (!running) return // the process was started by the installer's answer alone
         updateStatus(Texts.get(app, R.string.update_install_failed) + (if (detail.isNullOrBlank()) "" else " ($detail)"))
     }
 
@@ -125,9 +138,17 @@ object Panel {
                 main.post { watchUpdate(0) }
                 download = null
                 Log.w(TAG, "update failed", e)
-                updateStatus(Texts.get(app, R.string.update_failed))
+                Reports.add("update", "update failed: ${Log.getStackTraceString(e).take(1500)}")
+                updateStatus(Texts.get(app, R.string.update_failed) + manualDownload())
             }
         }
+    }
+
+    /** From the activity or the UI: written down, and sent to the PC at once if it is reachable. */
+    fun report(kind: String, text: String) {
+        Reports.add(kind, text)
+        if (!running) return
+        worker.execute { Reports.flush { agent?.send(it) == true } }
     }
 
     fun shown(page: String) {
@@ -198,6 +219,7 @@ object Panel {
         if (running) return
         app = context.applicationContext
         store = Store(app)
+        Reports.begin(app)
         running = true
         screenOn = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
@@ -208,8 +230,9 @@ object Panel {
         // Registering for the battery returns its current value right away.
         app.registerReceiver(receiver, filter)?.let { onBattery(it) }
 
-        agent = AgentClient(::target, agentListener).also { it.start() }
+        agent = AgentClient(::target, agentListener, fast = { screenOn }).also { it.start() }
         scheduleChef()
+        aliveTask = worker.scheduleWithFixedDelay({ Reports.alive() }, ALIVE_SECONDS, ALIVE_SECONDS, TimeUnit.SECONDS)
         Log.i(TAG, "started")
     }
 
@@ -220,6 +243,7 @@ object Panel {
         main.removeCallbacks(graceOver)
         holdAwake(false)
         chefTask?.cancel(false)
+        aliveTask?.cancel(false)
         val client = agent
         agent = null
         Thread { client?.stop() }.start()
@@ -235,7 +259,14 @@ object Panel {
 
     private fun publish(json: JSONObject) {
         val text = json.toString()
-        main.post { ui?.invoke(text) }
+        main.post {
+            // The UI is a WebView that may be gone or dying; that must never take the app down.
+            try {
+                ui?.invoke(text)
+            } catch (e: Exception) {
+                Reports.add("ui", "could not hand a message to the UI: ${Log.getStackTraceString(e).take(1200)}")
+            }
+        }
     }
 
     private fun message(type: String) = JSONObject().put("type", type)
@@ -327,28 +358,54 @@ object Panel {
 
     /* ---------- PC ---------- */
 
-    private fun target(): AgentClient.Target? =
-        if (store.token.isEmpty()) null else AgentClient.Target(store.agentHost, store.agentPort, store.token)
+    private fun target(): AgentClient.Target? {
+        if (store.token.isEmpty()) return null
+        val last = if (store.lastHost.isNotEmpty() && store.lastPort > 0) Address(store.lastHost, store.lastPort) else null
+        return AgentClient.Target(store.agentHost, store.agentPort, store.token, last, store.device)
+    }
+
+    private val showOffline = Runnable { publish(linkMessage()) }
 
     private val agentListener = object : AgentClient.Listener {
         override fun onState(state: String) {
             pcState = state
             followConnection(state)
+            Reports.event("pc $state")
             if (state == "online") {
                 unauthorized = false
+                main.removeCallbacks(showOffline)
                 reportScreen()
                 reportBattery()
                 reportDevice()
+                Reports.flush { agent?.send(it) == true }
             } else {
                 lastState = null
                 lastApp = null
                 pressed.clear()
             }
             Log.i(TAG, "pc $state")
-            publish(linkMessage())
+            // The panel keeps its layout either way; "offline" is only shown if it lasts.
+            if (state == "online") publish(linkMessage())
+            else {
+                main.removeCallbacks(showOffline)
+                main.postDelayed(showOffline, OFFLINE_SHOW_MS)
+            }
+        }
+
+        override fun onAddress(address: Address) {
+            if (address.host != store.lastHost || address.port != store.lastPort) {
+                store.lastHost = address.host
+                store.lastPort = address.port
+            }
+        }
+
+        override fun onFault(where: String, error: Throwable) {
+            Reports.add("fault", "$where: ${Log.getStackTraceString(error).take(1500)}")
         }
 
         override fun onMessage(json: JSONObject) {
+            // Answer of the heartbeat: it only proves the line is alive, the UI has no use for it.
+            if (json.optString("type") == "pong") return
             if (json.optString("type").startsWith("update")) {
                 onUpdate(json)
                 return

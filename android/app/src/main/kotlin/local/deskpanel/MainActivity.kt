@@ -55,12 +55,24 @@ class MainActivity : Activity() {
 
     private val sink: (String) -> Unit = { json ->
         // quote() makes the message one string literal, whatever it contains.
-        if (loaded) web.evaluateJavascript("window.Panel.receive(${JSONObject.quote(json)})", null)
+        if (loaded && !gone) {
+            try {
+                web.evaluateJavascript("window.Panel.receive(${JSONObject.quote(json)})", null)
+            } catch (e: RuntimeException) {
+                // A WebView that is dying; the activity is recreated by onRenderProcessGone.
+                Reports.event("could not reach the UI: ${e.javaClass.simpleName}")
+            }
+        }
     }
+
+    /** The main WebView lost its renderer: nothing may touch it until the activity is recreated. */
+    private var gone = false
+    private val goneAt = ArrayDeque<Long>()
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Reports.event(if (savedInstanceState != null) "activity created again by the system" else "activity created")
         showOverLockScreen()
         PanelService.start(this)
         Panel.start(this)
@@ -136,9 +148,23 @@ class MainActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            recreate()
+            rendererGone("main view", detail)
             return true
         }
+    }
+
+    /**
+     * The WebView's renderer was ended (usually for memory). The view cannot be used any more, so the activity
+     * is built anew; the layout comes straight back from the stored config. Never in a tight loop.
+     */
+    private fun rendererGone(which: String, detail: RenderProcessGoneDetail) {
+        gone = true
+        Panel.report("webview", "renderer of the $which is gone, crashed=${detail.didCrash()}, priority=${detail.rendererPriorityAtExit()}")
+        val now = SystemClock.elapsedRealtime()
+        goneAt.addLast(now)
+        while (goneAt.size > 3) goneAt.removeFirst()
+        val hurry = goneAt.size == 3 && now - goneAt.first() < 60_000
+        handler.postDelayed({ if (!isFinishing && !isDestroyed) recreate() }, if (hurry) 5000 else 0)
     }
 
     private inner class Bridge {
@@ -156,7 +182,14 @@ class MainActivity : Activity() {
             } catch (e: JSONException) {
                 return
             }
-            runOnUiThread { handle(message) }
+            runOnUiThread {
+                // One bad message must not end the app.
+                try {
+                    handle(message)
+                } catch (e: Exception) {
+                    Panel.report("ui-message", "'${message.optString("type")}' failed: ${Log.getStackTraceString(e).take(1500)}")
+                }
+            }
         }
     }
 
@@ -177,6 +210,7 @@ class MainActivity : Activity() {
                 Panel.keepScreenOn = m.optBoolean("on")
                 applyKeepScreenOn(m.optBoolean("on"))
             }
+            "jsError" -> Panel.report("js-error", m.optString("text").take(1200))
             "openLauncher" -> openLauncher()
             "saveSettings" -> Panel.saveSettings(m)
             "setLanguage" -> Panel.setLanguage(m)
@@ -227,8 +261,12 @@ class MainActivity : Activity() {
 
     private fun discard(view: WebView) {
         root.removeView(view)
-        view.stopLoading()
-        view.destroy()
+        try {
+            view.stopLoading()
+            view.destroy()
+        } catch (e: RuntimeException) {
+            // already gone with its renderer
+        }
     }
 
     /** Live data goes only to the views of exactly that page or widget. */
@@ -281,8 +319,15 @@ class MainActivity : Activity() {
                 return true // nothing is ever navigated to
             }
 
+            // A plugin page or widget died: only it goes, the panel stays as it is.
             override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
-                recreate()
+                Panel.report("webview", "renderer of a plugin view is gone, crashed=${detail.didCrash()}")
+                if (v === pluginWeb) {
+                    destroyPlugin()
+                    sink(JSONObject().put("type", "home").toString())
+                } else {
+                    widgets.entries.firstOrNull { it.value.view === v }?.let { destroyWidget(it.key) }
+                }
                 return true
             }
 
@@ -351,11 +396,33 @@ class MainActivity : Activity() {
     }
 
     /** Once, as soon as the panel is paired. */
-    private fun askForAdminOnce() {
+    private fun askForAdminOnce(): Boolean {
         val store = Store(this)
-        if (store.token.isEmpty() || store.askedAdmin || Panel.adminActive(this)) return
+        if (store.token.isEmpty() || store.askedAdmin || Panel.adminActive(this)) return false
         store.askedAdmin = true
         requestAdmin()
+        return true
+    }
+
+    /**
+     * Once, after the display admin question: Android's own "let this app run in the background" dialog. Without
+     * it the phone's power saving may end the panel while the screen is off, and the dock is offline until it restarts.
+     */
+    @SuppressLint("BatteryLife")
+    private fun askToKeepRunningOnce() {
+        val store = Store(this)
+        if (store.token.isEmpty() || store.askedBattery || !(store.askedAdmin || Panel.adminActive(this))) return
+        val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (power.isIgnoringBatteryOptimizations(packageName)) return
+        store.askedBattery = true
+        try {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(android.net.Uri.parse("package:$packageName")),
+            )
+        } catch (e: RuntimeException) {
+            Log.w("DeskPanel", "no battery dialog on this phone")
+        }
     }
 
     private fun vibrate() = Panel.vibrate(15)
@@ -417,6 +484,7 @@ class MainActivity : Activity() {
 
     private fun closeApp() {
         Log.i("DeskPanel", "closed by the user")
+        Reports.cleanStop("closed by the user")
         openLauncher() // even if the panel is the home app, something else must be visible
         PanelService.stop(this)
         finishAndRemoveTask()
@@ -470,7 +538,7 @@ class MainActivity : Activity() {
         // Only for the launch itself (boot): afterwards it would switch the display on again behind
         // the back of the power button.
         if (Build.VERSION.SDK_INT >= 27) handler.postDelayed({ setTurnScreenOn(false) }, 3000)
-        askForAdminOnce()
+        if (!askForAdminOnce()) askToKeepRunningOnce()
         if (loaded) Panel.reportDevice() // e.g. back from the device admin dialog
         if (loaded) {
             Panel.attach(sink)
@@ -489,6 +557,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        Reports.event("activity destroyed (finishing=$isFinishing, config change=$isChangingConfigurations)")
         Panel.detach(sink)
         destroyPlugin()
         widgets.keys.toList().forEach(::destroyWidget)

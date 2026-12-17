@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Display follows the PC: wake it, and keep the link alive while on power. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Asked once: Android may then keep the panel running instead of stopping it to save power. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- For the update button; Android still asks the user before installing. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -20,6 +22,7 @@
 
     <!-- No backup: the app holds the pairing token. -->
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="DeskPanel"
@@ -28,7 +31,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|mcc|mnc"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"

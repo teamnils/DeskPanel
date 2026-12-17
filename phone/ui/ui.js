@@ -29,6 +29,17 @@
     if (window.DeskNative) window.DeskNative.post(JSON.stringify(message));
   }
 
+  // A script error goes to the PC's phone log (at most a few a minute), so that it can be found without a cable.
+  var errorMinute = 0;
+  var errorCount = 0;
+  window.addEventListener('error', function (e) {
+    var minute = Math.floor(Date.now() / 60000);
+    if (minute !== errorMinute) { errorMinute = minute; errorCount = 0; }
+    if (++errorCount > 5) return;
+    var where = String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno;
+    post({ type: 'jsError', text: String(e.message) + ' (' + where + ')' + (e.error && e.error.stack ? '\n' + String(e.error.stack).slice(0, 900) : '') });
+  });
+
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -66,7 +77,7 @@
     if (key === shownMinute) return;
     shownMinute = key;
     $('clock').textContent = time;
-    $('date').textContent = now.toLocaleDateString(DeskLang.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+    $('date').textContent = now.toLocaleDateString(window.DeskLang.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
     renderEvents();
   }
 
@@ -150,7 +161,7 @@
       } else {
         // Short, to leave room for the title: weekday within a week, date after that.
         when = distance === 1 ? t('Morgen')
-          : distance < 7 ? e.date.toLocaleDateString(DeskLang.locale(), { weekday: 'short' }).replace('.', '')
+          : distance < 7 ? e.date.toLocaleDateString(window.DeskLang.locale(), { weekday: 'short' }).replace('.', '')
             : e.date.getDate() + '.' + (e.date.getMonth() + 1) + '.';
         if (!e.allDay) what = clockText(e.date) + ' ' + what;
       }

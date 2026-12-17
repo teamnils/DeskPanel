@@ -10,5 +10,6 @@
     <string name="update_confirm">Bitte die Installation bestätigen.</string>
     <string name="update_timeout">Keine Antwort beim Update. Ist die PC-App aktuell?</string>
     <string name="update_allow_install">„Unbekannte Apps installieren“ für DeskPanel erlauben und es noch einmal versuchen.</string>
+    <string name="update_manual">Notfalls im Handy-Browser öffnen: %1$s</string>
     <string name="update_install_failed">Installation fehlgeschlagen.</string>
 </resources>
