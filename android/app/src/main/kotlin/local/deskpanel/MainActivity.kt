@@ -210,6 +210,7 @@ class MainActivity : Activity() {
                 Panel.keepScreenOn = m.optBoolean("on")
                 applyKeepScreenOn(m.optBoolean("on"))
             }
+            "statsWanted" -> Panel.watchStats(m.optBoolean("on"))
             "jsError" -> Panel.report("js-error", m.optString("text").take(1200))
             "openLauncher" -> openLauncher()
             "saveSettings" -> Panel.saveSettings(m)

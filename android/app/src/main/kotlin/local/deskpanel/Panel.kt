@@ -54,6 +54,8 @@ object Panel {
     @Volatile private var serverState = "connecting"
     @Volatile private var unauthorized = false
     @Volatile private var screenOn = true
+    /** The panel shows the PC values only on its "PC" tab; the PC sends them only then. */
+    @Volatile private var statsWanted = false
     @Volatile private var battery: Pair<Int, Boolean>? = null
     @Volatile private var lastPanel: JSONObject? = null
     @Volatile private var lastState: JSONObject? = null
@@ -149,6 +151,11 @@ object Panel {
         Reports.add(kind, text)
         if (!running) return
         worker.execute { Reports.flush { agent?.send(it) == true } }
+    }
+
+    fun watchStats(on: Boolean) {
+        statsWanted = on
+        agent?.send(message("watch").put("stats", on))
     }
 
     fun shown(page: String) {
@@ -377,6 +384,7 @@ object Panel {
                 reportScreen()
                 reportBattery()
                 reportDevice()
+                agent?.send(message("watch").put("stats", statsWanted))
                 Reports.flush { agent?.send(it) == true }
             } else {
                 lastState = null

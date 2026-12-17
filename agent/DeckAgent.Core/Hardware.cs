@@ -56,16 +56,18 @@ public sealed class LhmStatsSource : IStatsSource
         Log.Write($"sensor driver PawnIO: {result}");
     }
 
-    private List<IHardware> Update()
+    private List<IHardware> Update(bool onlyWhatIsShown = false)
     {
         var hardware = Open().Hardware.ToList();
-        foreach (var h in hardware) h.Update();
+        // The other adapters (the iGPU, the virtual display) are never shown: every update of them costs CPU for nothing.
+        foreach (var h in hardware)
+            if (!onlyWhatIsShown || h.HardwareType is HardwareType.Cpu or HardwareType.GpuNvidia or HardwareType.Memory) h.Update();
         return hardware;
     }
 
     public PcStats Read()
     {
-        var hardware = Update();
+        var hardware = Update(onlyWhatIsShown: true);
         var cpu = hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
         // Explicitly the NVIDIA card: this PC also has an AMD iGPU and a virtual display adapter.
         var gpu = hardware.FirstOrDefault(h => h.HardwareType == HardwareType.GpuNvidia);

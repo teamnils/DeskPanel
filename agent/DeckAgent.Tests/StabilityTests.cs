@@ -262,3 +262,51 @@ public sealed class CrashGuardTests
         owner.Join();
     }
 }
+
+public sealed class StatsPollingTests : IAsyncLifetime
+{
+    private readonly TempDir _dir = new();
+    private readonly FakeStats _stats = new();
+    private readonly CancellationTokenSource _timeout = new(TimeSpan.FromSeconds(30));
+    private ConfigStore _store = null!;
+    private DeckServer _server = null!;
+    private CancellationToken Ct => _timeout.Token;
+
+    public async Task InitializeAsync()
+    {
+        _store = new ConfigStore(_dir.Path);
+        _store.LoadOrCreate();
+        _server = new DeckServer(_store, new ActionExecutor(new FakeSystem()), _stats, _ => false,
+            new ServerOptions { LoopbackOnly = true, Port = 0 });
+        await _server.StartAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _server.DisposeAsync();
+        _dir.Dispose();
+    }
+
+    [Fact]
+    public async Task The_pc_values_are_read_and_sent_only_while_the_phone_shows_them()
+    {
+        using var phone = new DeckClient();
+        await phone.ConnectAsync(new Uri($"ws://127.0.0.1:{_server.Port}/ws"), Ct);
+        Assert.True(await phone.AuthenticateAsync(_store.Current.Token, Ct));
+        await phone.WaitForAsync("config", Ct);
+        await phone.SendAsync(new { type = "screen", on = true }, Ct);
+
+        // An app that never says anything (older versions) keeps getting them.
+        await phone.WaitForAsync("stats", Ct);
+
+        await phone.SendAsync(new { type = "watch", stats = false }, Ct);
+        await Task.Delay(300, Ct);
+        var reads = _stats.Reads;
+        await Task.Delay(2500, Ct);
+        Assert.Equal(reads, _stats.Reads); // nothing read while nobody looks
+
+        await phone.SendAsync(new { type = "watch", stats = true }, Ct);
+        await phone.WaitForAsync("stats", Ct);
+        Assert.True(_stats.Reads > reads);
+    }
+}

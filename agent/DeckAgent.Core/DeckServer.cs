@@ -387,6 +387,10 @@ public sealed class DeckServer : IAsyncDisposable
                 // Not awaited: a multi action with delays must not block the next button.
                 _ = PressAsync(client, id, seq, ct);
                 break;
+            // The panel shows the PC values only on one tab; without this message every phone gets them.
+            case "watch" when m.TryGetProperty("stats", out var wanted) && wanted.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                client.WantsStats = wanted.GetBoolean();
+                break;
             case "screen" when m.TryGetProperty("on", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 client.ScreenOn = on.GetBoolean();
                 Log.Write($"phone screen {(client.ScreenOn ? "on" : "off")}");
@@ -615,10 +619,11 @@ public sealed class DeckServer : IAsyncDisposable
                 // Picks up changes made elsewhere, e.g. in the Windows settings.
                 var mic = Fingerprint(MicStates());
                 foreach (var c in watching.Where(c => c.LastMic != mic)) _ = SendStateAsync(c);
-                if (_stats is not null)
+                var wanting = watching.Where(c => c.WantsStats).ToList();
+                if (_stats is not null && wanting.Count > 0)
                 {
                     var stats = _stats.Read();
-                    foreach (var c in watching) _ = c.SendAsync(stats);
+                    foreach (var c in wanting) _ = c.SendAsync(stats);
                 }
                 statsFailed = false;
             }
@@ -653,6 +658,8 @@ public sealed class DeckServer : IAsyncDisposable
         public string Token { get; set; } = "";
         public string Device { get; set; } = "";
         public volatile bool ScreenOn;
+        /// <summary>Whether the phone shows the PC values right now; true until it says otherwise (older apps never do).</summary>
+        public volatile bool WantsStats = true;
         /// <summary>The plugin page this phone is showing.</summary>
         public volatile string? OpenPage;
         /// <summary>The widgets this phone is showing. Replaced as a whole, never changed in place.</summary>

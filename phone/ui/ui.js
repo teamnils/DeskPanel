@@ -1184,7 +1184,12 @@
   });
   Array.prototype.forEach.call($('tabs').children, function (tab) {
     tab.addEventListener('click', function () {
-      state.tab = tab.dataset.tab;
+      if (state.tab !== tab.dataset.tab) {
+        state.tab = tab.dataset.tab;
+        state.stats = null; // old values must not flash up before the next ones arrive
+        // The PC only measures and sends while its values are on the screen.
+        post({ type: 'statsWanted', on: state.tab === 'pc' });
+      }
       renderLoad();
     });
   });
@@ -1197,5 +1202,6 @@
   renderPad();
   // Native texts (notifications, update messages) follow the same choice.
   post({ type: 'setLanguage', language: window.DeskLang.setting() });
+  post({ type: 'statsWanted', on: state.tab === 'pc' });
   post({ type: 'ready' });
 })();

@@ -9,9 +9,6 @@ public sealed record PluginTimeouts(TimeSpan Ready, TimeSpan Request, TimeSpan F
     public static readonly PluginTimeouts Default = new(TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1));
 }
 
-/// <summary>A button that uses a plugin action.</summary>
-public sealed record PluginButton(string Button, string Plugin, string Action, Dictionary<string, string> Params);
-
 public sealed record LiveState(bool? Active, string? Text);
 
 /// <summary>

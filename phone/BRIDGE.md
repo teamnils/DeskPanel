@@ -41,6 +41,8 @@ On `ready` the native side sends the current `link`, `device`, `settings`, the c
 | `icon` | `ref` | ask the agent for an `img:` icon |
 | `haptic` | | short vibration |
 | `keepScreenOn` | `on` | |
+| `statsWanted` | `on` | the PC tab is shown (only then the agent measures and sends `stats`) |
+| `jsError` | `text` | a script error of the UI, for the agent's phone log |
 | `openLauncher` | | open another installed launcher |
 | `saveSettings` | `agentHost`, `agentPort`, `chefUrl`, `chefToken`? | a missing token means "keep" |
 | `pair` | `host` (empty: search), `port`, `code` | pair with the code from the PC editor |
