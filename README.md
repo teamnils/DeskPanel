@@ -38,14 +38,14 @@ The files are not code-signed (no paid certificate, this is a hobby project), so
 release notes:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-1.9.1.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-1.9.3.exe -Algorithm SHA256
 ```
 
-| File (release v1.9.1) | SHA-256 |
+| File (release v1.9.3) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-1.9.1.exe` (Windows setup, install location and options, uninstaller included) | `50549e8fddddab261656c386ba1331157c1ddb8a76b806f7a5da02bfde655d61` |
-| `DeskPanel-1.9.1-x86_64.AppImage` (Linux) | `8e31e753617b9b12c1d67e44f118ab5c20db59674c04bc24db1cc7314d2c9df1` |
-| `DeskPanel-1.9.1.apk` (Android app, English and German) | `2f055f07bf27ecbf1c0bd67d8400ad75eca5199b8782dd6245738a474e0cf832` |
+| `DeskPanel-Setup-1.9.3.exe` (Windows setup, install location and options, uninstaller included) | `94a4898cc2b00625de21bff6a5452b06dd9db213a8cba6324889df29d66d1b2b` |
+| `DeskPanel-1.9.3-x86_64.AppImage` (Linux) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
+| `DeskPanel-1.9.3.apk` (Android app, English and German) | `870680be01c3be2500b4abf46681cff0350bd654da2ea8d12bf8faca609058de` |
 
 All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download it next to the AppImage and run
 `sha256sum -c SHA256SUMS.txt --ignore-missing`.
@@ -56,9 +56,9 @@ The Linux version is the same agent without a tray icon, and **less tested than 
 (see below). The SmartScreen note above is Windows only; on Linux the AppImage just needs to be executable.
 
 ```bash
-chmod +x DeskPanel-1.9.1-x86_64.AppImage
-./DeskPanel-1.9.1-x86_64.AppImage            # starts the agent, prints the editor link, opens your browser
-./DeskPanel-1.9.1-x86_64.AppImage --autostart on     # start at login (~/.config/autostart/deskpanel.desktop)
+chmod +x DeskPanel-1.9.3-x86_64.AppImage
+./DeskPanel-1.9.3-x86_64.AppImage            # starts the agent, prints the editor link, opens your browser
+./DeskPanel-1.9.3-x86_64.AppImage --autostart on     # start at login (~/.config/autostart/deskpanel.desktop)
 ```
 
 Needs `xdotool` (keys, text), `wmctrl` (raise windows) and `pactl` (volume, microphone) for the matching buttons;
@@ -67,7 +67,7 @@ display, screen mirroring with touch, icons taken from programs and custom icon 
 If AppImages do not start (no FUSE), use `--appimage-extract-and-run`.
 
 **Uninstall on Linux:** the AppImage needs no installation, so delete the file. To also remove the configuration
-and the autostart entry first, run `./DeskPanel-1.9.1-x86_64.AppImage --uninstall` (add `--yes` to skip the
+and the autostart entry first, run `./DeskPanel-1.9.3-x86_64.AppImage --uninstall` (add `--yes` to skip the
 question), which deletes `~/.config/deskpanel` and `~/.config/autostart/deskpanel.desktop`.
 
 | PC values and muted microphone | Plugin widget | Settings |
@@ -135,7 +135,7 @@ the PC. A charger: the panel is meant to stay plugged in.
 
 ## Install on the PC
 
-1. From [Releases](../../releases), download `DeskPanel-Setup-1.9.1.exe` and run it (for the SmartScreen warning see
+1. From [Releases](../../releases), download `DeskPanel-Setup-1.9.3.exe` and run it (for the SmartScreen warning see
    [Download](#download)).
 2. Choose the install folder and the options: desktop shortcut, Start menu entry, start with Windows, start DeskPanel
    after the install. Without administrator rights the setup installs into your user folder.
@@ -185,7 +185,7 @@ The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 4. When the app asks for **device administrator**, allow it if you want the display to switch off when the
    PC is off. The app only uses "lock screen".
 
-You can also download `DeskPanel-1.9.1.apk` from the release page.
+You can also download `DeskPanel-1.9.3.apk` from the release page.
 
 ### Phone settings
 

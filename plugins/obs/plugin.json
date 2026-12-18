@@ -15,6 +15,10 @@
     { "id": "record", "name": { "de": "Aufnahme an/aus", "en": "Recording on/off" }, "icon": "circle-dot", "state": true },
     { "id": "stream", "name": { "de": "Stream an/aus", "en": "Stream on/off" }, "icon": "radio", "state": true },
     { "id": "mute", "name": { "de": "Quelle stumm an/aus", "en": "Mute source on/off" }, "icon": "mic-off", "state": true,
-      "fields": [ { "key": "source", "type": "select", "label": { "de": "Quelle", "en": "Source" }, "dynamic": true } ] }
+      "fields": [ { "key": "source", "type": "select", "label": { "de": "Quelle", "en": "Source" }, "dynamic": true } ] },
+    { "id": "record_toggle", "name": { "de": "Aufnahme starten/stoppen", "en": "Start/stop recording" }, "icon": "circle-dot", "state": true },
+    { "id": "record_pause", "name": { "de": "Aufnahme pausieren/fortsetzen", "en": "Pause/resume recording" }, "icon": "pause", "state": true },
+    { "id": "mute_mic", "name": { "de": "Mikrofon stumm an/aus", "en": "Mute microphone on/off" }, "icon": "mic-off", "state": true },
+    { "id": "mute_desktop", "name": { "de": "Desktop-Audio stumm an/aus", "en": "Mute desktop audio on/off" }, "icon": "volume-x", "state": true }
   ]
 }

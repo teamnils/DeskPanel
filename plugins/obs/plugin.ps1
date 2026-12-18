@@ -18,6 +18,8 @@ $script:buffer = New-Object byte[] 65536
 $script:text = New-Object System.IO.MemoryStream
 $script:requestId = 0
 $script:recording = $false
+$script:paused = $false
+$script:special = @{}
 $script:streaming = $false
 $script:scene = ''
 $script:muted = @{}
@@ -30,15 +32,28 @@ function Set-Status($ok, $message) {
     Send @{ type = 'status'; ok = $ok; message = $message }
 }
 
+# Source that a mute action refers to: the chosen one, or OBS's global mic / desktop audio.
+function Get-MuteSource($action, $params) {
+    switch ($action) {
+        'mute' { return [string]$params.source }
+        'mute_mic' { return [string]$script:special['mic'] }
+        'mute_desktop' { return [string]$script:special['desktop'] }
+    }
+    return ''
+}
+
+function Is-MuteAction($action) { return ($action -eq 'mute' -or $action -eq 'mute_mic' -or $action -eq 'mute_desktop') }
+
 function Send-States {
     foreach ($b in $script:buttons) {
         $active = $null; $label = ''
         if ($script:socket) {
             switch ($b.action) {
-                'record' { $active = $script:recording; if ($active) { $label = 'REC' } }
+                { $_ -eq 'record' -or $_ -eq 'record_toggle' } { $active = $script:recording; if ($active) { $label = 'REC' } }
+                'record_pause' { $active = ($script:recording -and $script:paused); if ($active) { $label = (T 'PAUSE' 'PAUSED') } }
                 'stream' { $active = $script:streaming; if ($active) { $label = 'LIVE' } }
-                'mute' {
-                    $source = [string]$b.params.source
+                { Is-MuteAction $_ } {
+                    $source = Get-MuteSource $b.action $b.params
                     if ($script:muted.ContainsKey($source)) { $active = $script:muted[$source]; if ($active) { $label = (T 'STUMM' 'MUTED') } }
                 }
                 'scene' { $active = $false; if ([string]$b.params.scene -eq $script:scene) { $label = (T 'AKTIV' 'ACTIVE') } }
@@ -89,7 +104,10 @@ function Receive-Socket($milliseconds) {
 
 function Handle-Event($d) {
     switch ($d.eventType) {
-        'RecordStateChanged' { $script:recording = [bool]$d.eventData.outputActive }
+        'RecordStateChanged' {
+            $script:recording = [bool]$d.eventData.outputActive
+            $script:paused = ([string]$d.eventData.outputState -eq 'OBS_WEBSOCKET_OUTPUT_PAUSED')
+        }
         'StreamStateChanged' { $script:streaming = [bool]$d.eventData.outputActive }
         'CurrentProgramSceneChanged' { $script:scene = [string]$d.eventData.sceneName }
         'InputMuteStateChanged' { $script:muted[[string]$d.eventData.inputName] = [bool]$d.eventData.inputMuted }
@@ -162,10 +180,18 @@ function Connect-Obs {
         Send-Socket @{ op = 1; d = $identify }
         $answer = Receive-Socket 3000
         if (-not $answer -or $answer.op -ne 2) { throw (T 'Anmeldung fehlgeschlagen' 'Login failed') }
-        $script:recording = [bool](Invoke-Obs 'GetRecordStatus').outputActive
+        $recordStatus = Invoke-Obs 'GetRecordStatus'
+        $script:recording = [bool]$recordStatus.outputActive
+        $script:paused = [bool]$recordStatus.outputPaused
+        $script:special = @{}
+        try {
+            $inputs = Invoke-Obs 'GetSpecialInputs'
+            if ($inputs.mic1) { $script:special['mic'] = [string]$inputs.mic1 }
+            if ($inputs.desktop1) { $script:special['desktop'] = [string]$inputs.desktop1 }
+        } catch { }
         try { $script:streaming = [bool](Invoke-Obs 'GetStreamStatus').outputActive } catch { $script:streaming = $false }
         $script:scene = [string](Invoke-Obs 'GetSceneList').currentProgramSceneName
-        foreach ($b in $script:buttons) { if ($b.action -eq 'mute') { Read-Mute ([string]$b.params.source) } }
+        foreach ($b in $script:buttons) { if (Is-MuteAction $b.action) { Read-Mute (Get-MuteSource $b.action $b.params) } }
         Set-Status $true (T 'Mit OBS verbunden' 'Connected to OBS')
         Send-States
     }
@@ -174,15 +200,22 @@ function Connect-Obs {
 
 function Invoke-Action($m) {
     switch ($m.action) {
-        'record' { $null = Invoke-Obs 'ToggleRecord' }
+        { $_ -eq 'record' -or $_ -eq 'record_toggle' } { $null = Invoke-Obs 'ToggleRecord' }
+        'record_pause' {
+            if (-not $script:recording) { throw (T 'Keine Aufnahme aktiv' 'No recording running') }
+            $null = Invoke-Obs 'ToggleRecordPause'
+        }
         'stream' { $null = Invoke-Obs 'ToggleStream' }
         'scene' {
             if (-not $m.params.scene) { throw (T 'Keine Szene gewählt' 'No scene chosen') }
             $null = Invoke-Obs 'SetCurrentProgramScene' @{ sceneName = [string]$m.params.scene }
         }
-        'mute' {
-            if (-not $m.params.source) { throw (T 'Keine Quelle gewählt' 'No source chosen') }
-            $source = [string]$m.params.source
+        { Is-MuteAction $_ } {
+            $source = Get-MuteSource $m.action $m.params
+            if (-not $source) {
+                if ($m.action -eq 'mute') { throw (T 'Keine Quelle gewählt' 'No source chosen') }
+                throw (T 'In OBS ist dafür kein globales Audiogerät eingestellt' 'OBS has no global audio device set for this')
+            }
             $script:muted[$source] = [bool](Invoke-Obs 'ToggleInputMute' @{ inputName = $source }).inputMuted
             Send-States
         }
@@ -199,7 +232,7 @@ function Invoke-Message($m) {
         }
         'buttons' {
             $script:buttons = @($m.buttons | Where-Object { $_ })
-            if ($script:socket) { foreach ($b in $script:buttons) { if ($b.action -eq 'mute') { Read-Mute ([string]$b.params.source) } } }
+            if ($script:socket) { foreach ($b in $script:buttons) { if (Is-MuteAction $b.action) { Read-Mute (Get-MuteSource $b.action $b.params) } } }
             Send-States
         }
         'action' {
