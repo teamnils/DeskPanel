@@ -39,9 +39,11 @@ public static class CrashGuard
     /// <summary>Call once at startup, after the log is set up.</summary>
     public static void Install(string[] args, int restarts)
     {
+#if WINDOWS
         System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
         // The tray or foreground thread: log it and keep going instead of showing a dialog nobody sees.
         System.Windows.Forms.Application.ThreadException += (_, e) => Record("ui thread", e.Exception, ending: false);
+#endif
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
             Record("unobserved task", e.Exception.GetBaseException(), ending: false);
