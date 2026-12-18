@@ -22,9 +22,9 @@
   },
   "weather": { "place": "Musterstadt", "temp": 4.5, "code": 3, "is_day": true, "min": 0.0, "max": 4.7 },
   "calendar": [
-    { "title": "Zahnarzt", "start": "2026-11-30T16:30:00+01:00", "all_day": false, "calendar": "Privat" },
-    { "title": "Müllabfuhr: Gelbe Tonne", "start": "2026-12-01", "all_day": true, "calendar": "Haushalt" },
-    { "title": "2. Advent", "start": "2026-12-06", "all_day": true, "calendar": "Feiertage" },
-    { "title": "Weihnachtsfeier mit der ganzen Abteilung im Restaurant", "start": "2026-12-11T18:00:00+01:00", "all_day": false, "calendar": "Arbeit" }
+    { "title": "Zahnarzt", "start": "2026-11-30T16:30:00+01:00", "all_day": false, "calendar": "Kalender 1" },
+    { "title": "Müllabfuhr: Gelbe Tonne", "start": "2026-12-01", "all_day": true, "calendar": "Kalender 2" },
+    { "title": "2. Advent", "start": "2026-12-06", "all_day": true, "calendar": "Kalender 3" },
+    { "title": "Weihnachtsfeier mit der ganzen Abteilung im Restaurant", "start": "2026-12-11T18:00:00+01:00", "all_day": false, "calendar": "Kalender 4" }
   ]
 }

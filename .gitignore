@@ -28,6 +28,9 @@ dev-data/
 config.json
 panel.json
 backups/
+plugins-backup*/
+*.bak
+*.bak[0-9]
 logs/
 *.log
 *.local.*

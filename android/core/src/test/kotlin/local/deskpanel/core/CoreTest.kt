@@ -75,7 +75,7 @@ class ChefTest {
             assertNull(target("http://box/panel.json", public), public)
         // One public answer is enough to refuse; the request goes to the checked address.
         assertNull(target("http://box/panel.json", "192.168.1.2", "8.8.8.8"))
-        assertEquals("http://192.168.1.2:8795/panel.json?a=1", target("http://user@box:8795/panel.json?a=1", "192.168.1.2"))
+        assertEquals("http://192.168.1.2:8080/panel.json?a=1", target("http://user@box:8080/panel.json?a=1", "192.168.1.2"))
         assertNull(target("http://box/panel.json"))
         // https is not restricted, anything else is refused.
         assertEquals("https://example.org/panel.json", target("https://example.org/panel.json", "8.8.8.8"))
