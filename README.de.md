@@ -34,14 +34,14 @@ Trotzdem ausführen**. Der Quellcode ist öffentlich, du kannst alles [selbst ba
 unverändert ist, prüfst du mit dem SHA-256-Hash:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-1.9.3.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-1.10.0.exe -Algorithm SHA256
 ```
 
-| Datei (Release v1.9.3) | SHA-256 |
+| Datei (Release v1.10.0) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-1.9.3.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `94a4898cc2b00625de21bff6a5452b06dd9db213a8cba6324889df29d66d1b2b` |
-| `DeskPanel-1.9.3-x86_64.AppImage` (Linux) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
-| `DeskPanel-1.9.3.apk` (Android-App, Deutsch und Englisch) | `870680be01c3be2500b4abf46681cff0350bd654da2ea8d12bf8faca609058de` |
+| `DeskPanel-Setup-1.10.0.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `a1ff2c9f11160612942e3324f3a00dc25ca2c0800d6cc12a8b0eb38fd2fa49bf` |
+| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, aus Release v1.9.3; 1.10.0 folgt später) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
+| `DeskPanel-1.10.0.apk` (Android-App, Deutsch und Englisch) | `05200735e3ef1d6c9362cc7d6adaf046398a13478df86c5ca7465f3191f30142` |
 
 Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei neben das AppImage legen und
 `sha256sum -c SHA256SUMS.txt --ignore-missing` ausführen.
