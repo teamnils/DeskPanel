@@ -429,4 +429,4 @@ its web UI is described in [phone/BRIDGE.md](phone/BRIDGE.md).
 [MIT](LICENSE). Third-party libraries, fonts and icons keep their own licenses:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Made with the help of AI.
+Made with the help of AI and Smaragdstern.
