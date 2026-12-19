@@ -38,14 +38,14 @@ The files are not code-signed (no paid certificate, this is a hobby project), so
 release notes:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-1.10.0.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-1.10.1.exe -Algorithm SHA256
 ```
 
-| File (release v1.10.0) | SHA-256 |
+| File (release v1.10.1) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-1.10.0.exe` (Windows setup, install location and options, uninstaller included) | `a1ff2c9f11160612942e3324f3a00dc25ca2c0800d6cc12a8b0eb38fd2fa49bf` |
-| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, from release v1.9.3; 1.10.0 follows later) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
-| `DeskPanel-1.10.0.apk` (Android app, English and German) | `05200735e3ef1d6c9362cc7d6adaf046398a13478df86c5ca7465f3191f30142` |
+| `DeskPanel-Setup-1.10.1.exe` (Windows setup, install location and options, uninstaller included) | `9556990cc0dab82bf680f536beb06a3666b1287497300590e3ca88239ad1f0f0` |
+| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, from release v1.9.3; 1.10.1 follows later) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
+| `DeskPanel-1.10.1.apk` (Android app, English and German) | `5cc77e4d93a47941e90092d5929d1a430fad38c4c88c8496edddbd66a2870e8d` |
 
 All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download the one from release v1.9.3 next to the AppImage and run
 `sha256sum -c SHA256SUMS.txt --ignore-missing`.
