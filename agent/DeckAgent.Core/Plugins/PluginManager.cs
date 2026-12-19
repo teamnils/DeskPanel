@@ -195,6 +195,19 @@ public sealed class PluginManager : IAsyncDisposable
     }
 
     private readonly Dictionary<string, int> _openViews = [];
+    private readonly ConcurrentDictionary<string, JsonElement> _lastData = new();
+
+    /// <summary>"plugin:&lt;id&gt;:&lt;page or widget&gt;", nothing else.</summary>
+    public static bool IsViewId(string id) =>
+        id.Length <= 80 && id.Split(':') is ["plugin", { Length: > 0 }, { Length: > 0 }];
+
+    /// <returns>the data the running plugin sent last for this view (already checked for secrets), or null.</returns>
+    public JsonElement? LastData(string fullId) => _lastData.TryGetValue(fullId, out var data) ? data : null;
+
+    private void ForgetData(string plugin)
+    {
+        foreach (var key in _lastData.Keys.Where(k => k.StartsWith($"plugin:{plugin}:", StringComparison.Ordinal))) _lastData.TryRemove(key, out _);
+    }
 
     /// <summary>
     /// A page or widget became visible or hidden on a phone. The plugin hears it when the first phone
@@ -444,6 +457,7 @@ public sealed class PluginManager : IAsyncDisposable
             _stop = null;
             States.Clear();
             StatusOk = false;
+            owner.ForgetData(id);
         }
 
         public async Task StopAsync()
@@ -474,6 +488,7 @@ public sealed class PluginManager : IAsyncDisposable
                 States.Clear();
                 Control.Clear();
                 StatusOk = false;
+                owner.ForgetData(id);
                 // A plugin that ran for a while starts again quickly; one that keeps dying waits longer.
                 if (DateTime.UtcNow - started > MaxRestart) delay = owner._timeouts.FirstRestart;
                 Status = Lang.F($"Fehler: {Clip(Scrub(problem), 200)} (neuer Versuch in {Math.Max(1, (int)delay.TotalSeconds)} s)");
@@ -579,6 +594,7 @@ public sealed class PluginManager : IAsyncDisposable
                     var second = Environment.TickCount64 / 1000;
                     if (second != _dataWindow) (_dataWindow, _dataCount) = (second, 0);
                     if (json.Length > MaxData || ++_dataCount > 20 || _secrets.Any(json.Contains)) break;
+                    using (var kept = JsonDocument.Parse(json)) owner._lastData[PageId(id, Text(m, "page")!)] = kept.RootElement.Clone();
                     Raise(owner.PageData, "page data", PageId(id, Text(m, "page")!), data.DeepClone());
                     break;
                 case "status":

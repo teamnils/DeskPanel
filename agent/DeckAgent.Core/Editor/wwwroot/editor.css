@@ -27,8 +27,8 @@ textarea { min-height: 80px; resize: vertical; font-family: Consolas, monospace;
 #plugin-list { flex: 1; overflow-y: auto; }
 .plugin { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .plugin h3 { margin: 0; font-size: 15px; }
-.plugin label.check { flex-direction: row; align-items: center; }
-.plugin label.check input { width: auto; }
+.plugin label.check, #hotspot label.check { flex-direction: row; align-items: center; }
+.plugin label.check input, #hotspot label.check input { width: auto; }
 .bad { color: var(--danger); white-space: pre-line; }
 .code { font: 600 30px/1.2 Consolas, monospace; letter-spacing: .15em; margin: 4px 0; }
 .url { font-family: Consolas, monospace; font-size: 12px; user-select: all; word-break: break-all; margin: 4px 0; }
@@ -61,3 +61,4 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 #icon-list button { padding: 0; display: grid; place-items: center; }
 #icon-list svg { width: 24px; height: 24px; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; overflow-y: auto; } nav, aside { overflow: visible; } }
+#hs-status .line { display: block; }

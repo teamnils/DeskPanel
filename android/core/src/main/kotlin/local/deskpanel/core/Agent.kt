@@ -42,6 +42,8 @@ private open class QueuedSocket(address: Address) : WebSocketClient(URI("ws://${
     val queue = LinkedBlockingQueue<String>()
     val closed = CountDownLatch(1)
     @Volatile var closeCode = 0
+    @Volatile var closeText = ""
+    @Volatile var closedByPeer = false
 
     /** When anything last arrived: the heartbeat of a connection that may be half dead. */
     @Volatile var lastReceived = System.nanoTime()
@@ -58,6 +60,8 @@ private open class QueuedSocket(address: Address) : WebSocketClient(URI("ws://${
 
     override fun onClose(code: Int, reason: String?, remote: Boolean) {
         closeCode = code
+        closeText = reason.orEmpty()
+        closedByPeer = remote
         queue.put(closedMarker)
         closed.countDown()
     }
@@ -88,11 +92,17 @@ class AgentClient(
      * @param host may be empty: then the last address that worked is used, or the agent is searched on the LAN.
      * @param last the address that worked the last time (the app keeps it), or null.
      * @param device an id of this installation, so the agent can replace this phone's old connection.
+     * @param preferred a better way tried first and briefly: the gateway, which on the PC's own hotspot is the PC.
+     * Nothing is remembered about it, and a stranger there just fails the login.
      */
-    data class Target(val host: String, val port: Int, val token: String, val last: Address? = null, val device: String = "")
+    data class Target(
+        val host: String, val port: Int, val token: String, val last: Address? = null, val device: String = "",
+        val preferred: Address? = null,
+    )
 
     data class Tuning(
         val connectMs: Long = 2500,
+        val preferredMs: Long = 500,
         val stepMs: Long = 2500,
         val firstDelayMs: Long = 300,
         val minDelayMs: Long = 500,
@@ -111,6 +121,8 @@ class AgentClient(
         fun onAddress(address: Address) {}
         /** Something unexpected inside the client or in [onMessage]; the connection carries on. */
         fun onFault(where: String, error: Throwable) {}
+        /** An established connection ended, and why. */
+        fun onLost(reason: String) {}
     }
 
     private val lock = Object()
@@ -119,6 +131,8 @@ class AgentClient(
     @Volatile private var online = false
     private var thread: Thread? = null
     private var wake = false
+    /** Why the running connection has to be given up, set by [reconnect]. */
+    @Volatile private var drop: String? = null
     private var reported = ""
 
     fun start() {
@@ -129,13 +143,14 @@ class AgentClient(
 
     fun stop() {
         running = false
-        reconnect()
+        reconnect("the app stops the link")
         thread?.join(3000)
         thread = null
     }
 
     /** Drops the current connection and connects again right away (new settings, screen on). */
-    fun reconnect() {
+    fun reconnect(why: String = "new settings") {
+        drop = why
         socket?.close()
         synchronized(lock) {
             wake = true
@@ -145,7 +160,7 @@ class AgentClient(
 
     /** Retries at once if offline; leaves a working connection alone. */
     fun poke() {
-        if (!online) reconnect()
+        if (!online) reconnect("retry asked for")
     }
 
     /** @return false if there is no authenticated connection. */
@@ -171,18 +186,25 @@ class AgentClient(
         var failures = 0
         while (running) {
             synchronized(lock) { wake = false }
-            val target = settings()
+            drop = null
             var afterLoss = false
-            if (target == null) {
-                state("offline")
-            } else {
-                state(if (reported.isEmpty()) "connecting" else reported)
-                if (session(target, failures)) {
-                    failures = 0
-                    afterLoss = true
-                    delay = tuning.firstDelayMs
-                } else failures++
-                if (running) state("offline")
+            // This thread is the only way back to the PC: nothing may end it.
+            try {
+                val target = settings()
+                if (target == null) {
+                    state("offline")
+                } else {
+                    state(if (reported.isEmpty()) "connecting" else reported)
+                    if (session(target, failures)) {
+                        failures = 0
+                        afterLoss = true
+                        delay = tuning.firstDelayMs
+                    } else failures++
+                    if (running) state("offline")
+                }
+            } catch (e: Throwable) {
+                failures++
+                try { listener.onFault("connection", e) } catch (ignored: Throwable) {}
             }
             synchronized(lock) {
                 if (running && !wake) lock.wait(delay)
@@ -204,20 +226,29 @@ class AgentClient(
         return remembered ?: discover()
     }
 
-    /** @return true if the connection got as far as being authenticated. */
+    /** @return true if a connection got as far as being authenticated. */
     private fun session(target: Target, failures: Int): Boolean {
+        val preferred = target.preferred
+        if (preferred != null && attempt(target, preferred, tuning.preferredMs, chosen = false)) return true
         val address = address(target, failures) ?: return false
+        return attempt(target, address, tuning.connectMs, chosen = true)
+    }
+
+    /** @param chosen an address the user or discovery named: worth remembering, and its refusal counts. */
+    private fun attempt(target: Target, address: Address, connectMs: Long, chosen: Boolean): Boolean {
         var current: QueuedSocket? = null
-        return try {
+        var authenticated = false
+        try {
             val ws = QueuedSocket(address)
             current = ws
             // The library's own ping stays as the slow check; the quick one is ours (see watch).
             ws.connectionLostTimeout = 15
             socket = ws
-            if (!ws.connectBlocking(tuning.connectMs, TimeUnit.MILLISECONDS)) return false
-            if (!authenticate(ws, target)) return false
+            if (!ws.connectBlocking(connectMs, TimeUnit.MILLISECONDS)) return false
+            if (!authenticate(ws, target, chosen)) return false
+            authenticated = true
             online = true
-            listener.onAddress(address)
+            if (chosen) listener.onAddress(address)
             state("online")
             // Deliver what arrived during the switch, then go direct.
             ws.sink = { message -> deliver(message) }
@@ -225,36 +256,39 @@ class AgentClient(
                 val queued = ws.queue.poll() ?: break
                 if (queued.startsWith("{")) deliver(queued)
             }
-            watch(ws)
-            true
+            val reason = watch(ws)
+            listener.onLost(reason)
         } catch (e: Exception) {
-            false
+            if (authenticated) listener.onLost("error: ${e.javaClass.simpleName} ${e.message.orEmpty()}".trim())
         } finally {
             online = false
             socket = null
             current?.close()
         }
+        return authenticated
     }
 
-    /** Waits until the connection ends. While the screen is on, a connection that stays silent is cut. */
-    private fun watch(ws: QueuedSocket) {
+    /** Waits until the connection ends and says why. While the screen is on, a silent connection is cut. */
+    private fun watch(ws: QueuedSocket): String {
         var lastPing = 0L
         var wasFast = false
         while (!ws.closed.await(250, TimeUnit.MILLISECONDS)) {
+            drop?.let { ws.close(); return it }
             val now = System.nanoTime()
             val quick = fast()
             if (quick && !wasFast) ws.lastReceived = now // it was not asked while the screen was off
             wasFast = quick
             if (!quick) continue
             if ((now - ws.lastReceived) / 1_000_000 > tuning.deadMs) {
-                ws.close()
-                return
+                ws.close(4002, "silent")
+                return "no answer from the PC for ${tuning.deadMs} ms"
             }
             if ((now - lastPing) / 1_000_000 >= tuning.pingMs) {
                 lastPing = now
-                try { ws.send("{\"type\":\"ping\"}") } catch (e: Exception) { ws.close(); return }
+                try { ws.send("{\"type\":\"ping\"}") } catch (e: Exception) { ws.close(); return "sending failed: ${e.javaClass.simpleName}" }
             }
         }
+        return drop ?: "closed by ${if (ws.closedByPeer) "the PC or the network" else "the phone"} (${ws.closeCode} ${ws.closeText})".replace(" )", ")")
     }
 
     private fun deliver(message: String) {
@@ -268,7 +302,7 @@ class AgentClient(
         }
     }
 
-    private fun authenticate(ws: QueuedSocket, target: Target): Boolean {
+    private fun authenticate(ws: QueuedSocket, target: Target, chosen: Boolean): Boolean {
         val hello = ws.next(tuning.stepMs) ?: return false
         val nonce = hello.optString("nonce")
         val cnonce = Auth.newNonce()
@@ -278,7 +312,7 @@ class AgentClient(
         ws.send(auth.toString())
         val answer = ws.next(tuning.stepMs)
         if (answer == null) {
-            if (ws.closeCode == 4001) listener.onUnauthorized()
+            if (chosen && ws.closeCode == 4001) listener.onUnauthorized()
             return false
         }
         // Without this check anything on the LAN could pose as the PC.

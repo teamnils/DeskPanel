@@ -53,3 +53,6 @@ signing.properties
 *.mp4
 *.avi
 *.mkv
+
+# own plugins that are not shipped
+private-plugins/

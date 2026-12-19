@@ -215,6 +215,35 @@ phone and PC authenticate each other with a challenge-response; the long-term to
 again (new phone, or the phone says *Neu koppeln*): editor → **Token neu erzeugen** (new token, which
 disconnects the old phone) → **Kopplung starten**.
 
+## PC hotspot (Windows, optional)
+
+New in 1.10.0, not part of a release yet and not yet confirmed on real hardware.
+
+The PC can open its own Wi-Fi for the phone. The phone then talks to the PC directly and gets internet
+through it. Without it everything works over the home network as before.
+
+**On the PC, once:** open the editor, section **Hotspot**: enter a network name and a password (8–63
+characters), tick *Start hotspot automatically*, save. The agent starts the hotspot with itself, checks it
+every 30 seconds and switches it off again when it ends, but only if it had started it. A hotspot that is
+already on is left as it is.
+
+**On the phone, once:** join that network in the Wi-Fi settings and leave *connect automatically* on. Which
+saved network Android joins is Android's decision; DeskPanel does not force it. If the phone ends up on the
+home Wi-Fi while the hotspot is on, the app says so; "forget" the home network on the panel phone if it keeps
+winning. The pairing stays valid on every network.
+
+Things to know:
+
+- It needs a Wi-Fi adapter whose driver can do Mobile Hotspot (many USB adapters cannot). Windows chooses
+  the adapter; if there are two, disable the one you do not want in the network settings.
+- The band is fixed to 2.4 GHz, so that single-band phones can join.
+- The name and password **replace** the ones set under Windows *Settings → Network → Mobile hotspot*.
+- While DeskPanel runs the hotspot, Windows' *turn off when no device is connected* is switched off.
+- Windows puts the hotspot in the *public* network profile. The setup adds firewall rules for ports 8765 and
+  8766 that apply only to the hotspot's addresses (192.168.137.x). A per-user installation cannot add them.
+
+The app menu shows how the phone is connected (*Hotspot* or *WLAN*), the editor and the tray icon do too.
+
 ## Buttons
 
 Editor → click an empty cell → label, icon, action → **Speichern**. The phone updates at once.

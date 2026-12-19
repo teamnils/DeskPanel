@@ -6,6 +6,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Handler
@@ -22,7 +27,9 @@ import local.deskpanel.core.Chef
 import local.deskpanel.core.Discovery
 import local.deskpanel.core.Pairing
 import local.deskpanel.core.UpdateDownload
+import local.deskpanel.core.ViewState
 import org.json.JSONObject
+import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -38,6 +45,8 @@ object Panel {
     /** A connection that is back within this time is never shown as lost: the screen stays as it is. */
     private const val OFFLINE_SHOW_MS = 1500L
     private const val ALIVE_SECONDS = 60L
+    /** How long CPU and Wi-Fi stay awake on battery to find a lost PC again. */
+    private const val BRIDGE_MS = 5 * 60_000L
     private val INPUT_KINDS = setOf("tap", "right", "down", "move", "up", "scroll")
 
     private lateinit var app: Context
@@ -60,6 +69,10 @@ object Panel {
     @Volatile private var lastPanel: JSONObject? = null
     @Volatile private var lastState: JSONObject? = null
     @Volatile private var lastApp: JSONObject? = null
+    @Volatile private var lastPath: JSONObject? = null
+    /** The Wi-Fi network's default gateway; on the PC's own hotspot that is the PC. */
+    @Volatile private var gateway = ""
+    private var wifiNetwork: Network? = null
     private val icons = ConcurrentHashMap<String, JSONObject>()
 
     /** The visible UI, called on the main thread. */
@@ -181,13 +194,20 @@ object Panel {
         vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
+    private val views = ViewState()
+
+    /** The UI was loaded anew: whatever the old one showed is gone. */
+    fun viewsReset() = views.clear()
+
     fun openPage(page: String) {
+        views.page(page)
         if (agent?.send(message("pluginPage").put("page", page)) != true) {
             publish(message("pluginPage").put("page", page).put("error", "PC offline"))
         }
     }
 
     fun closePage() {
+        views.page("")
         agent?.send(message("pageClose"))
     }
 
@@ -211,6 +231,7 @@ object Panel {
     }
 
     fun widgetsVisible(ids: org.json.JSONArray) {
+        views.widgets(List(ids.length()) { ids.optString(it) })
         agent?.send(message("widgetsVisible").put("widgets", ids))
     }
 
@@ -236,6 +257,9 @@ object Panel {
         }
         // Registering for the battery returns its current value right away.
         app.registerReceiver(receiver, filter)?.let { onBattery(it) }
+        connectivity().registerNetworkCallback(
+            NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), networkCallback,
+        )
 
         agent = AgentClient(::target, agentListener, fast = { screenOn }).also { it.start() }
         scheduleChef()
@@ -247,8 +271,12 @@ object Panel {
         if (!running) return
         running = false
         app.unregisterReceiver(receiver)
+        connectivity().unregisterNetworkCallback(networkCallback)
         main.removeCallbacks(graceOver)
-        holdAwake(false)
+        main.removeCallbacks(bridgeOver)
+        bridgeUntil = 0
+        plugged = false
+        updateLocks()
         chefTask?.cancel(false)
         aliveTask?.cancel(false)
         val client = agent
@@ -286,6 +314,7 @@ object Panel {
         if (store.token.isNotEmpty() && store.config.isNotEmpty()) publish(JSONObject(store.config))
         lastPanel?.let { publish(it) }
         if (pcState == "online") {
+            lastPath?.let { publish(it) }
             lastState?.let { publish(it) }
             icons.values.forEach { publish(it) }
         }
@@ -343,23 +372,54 @@ object Panel {
         (app.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).lockNow()
     }
 
+    private var plugged = false
+    private var bridgeUntil = 0L
+    private val bridgeOver = Runnable { updateLocks() }
+
     /**
-     * With the display off the phone would suspend and miss the PC coming back. Keep CPU and Wi-Fi
-     * awake, but only while on power: on battery that would drain it.
+     * With the display off the phone suspends and neither retries nor notices the PC coming back. So CPU and
+     * Wi-Fi stay awake while on power, and on battery for a few minutes after the PC was lost. With the screen
+     * on, Wi-Fi is kept out of power save, which otherwise delays and drops the heartbeat.
      */
-    private fun holdAwake(onPower: Boolean) {
-        val held = cpuLock?.isHeld == true
-        if (onPower == held) return
-        if (onPower) {
-            val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
-            cpuLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeskPanel:link").also { it.acquire() }
-            val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "DeskPanel:link").also { it.acquire() }
-        } else {
-            cpuLock?.release()
-            wifiLock?.release()
-            cpuLock = null
-            wifiLock = null
+    private fun updateLocks() {
+        val bridging = running && SystemClock.elapsedRealtime() < bridgeUntil
+        val cpu = cpuLock ?: (app.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DeskPanel:link")
+            .also { it.setReferenceCounted(false); cpuLock = it }
+        val wifi = wifiLock ?: (app.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "DeskPanel:link")
+            .also { it.setReferenceCounted(false); wifiLock = it }
+        if (plugged || bridging) cpu.acquire() else if (cpu.isHeld) cpu.release()
+        if (plugged || bridging || (running && screenOn)) wifi.acquire() else if (wifi.isHeld) wifi.release()
+    }
+
+    private fun bridge(lost: Boolean) {
+        main.post {
+            main.removeCallbacks(bridgeOver)
+            bridgeUntil = if (lost) SystemClock.elapsedRealtime() + BRIDGE_MS else 0
+            if (lost) main.postDelayed(bridgeOver, BRIDGE_MS + 500)
+            if (running) updateLocks()
+        }
+    }
+
+    /* ---------- network ---------- */
+
+    private fun connectivity() = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
+            wifiNetwork = network
+            val next = link.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress.orEmpty()
+            if (next == gateway) return
+            gateway = next
+            agent?.reconnect("the Wi-Fi network changed")
+        }
+
+        override fun onLost(network: Network) {
+            if (network != wifiNetwork) return
+            wifiNetwork = null
+            gateway = ""
+            agent?.reconnect("Wi-Fi lost")
         }
     }
 
@@ -368,7 +428,8 @@ object Panel {
     private fun target(): AgentClient.Target? {
         if (store.token.isEmpty()) return null
         val last = if (store.lastHost.isNotEmpty() && store.lastPort > 0) Address(store.lastHost, store.lastPort) else null
-        return AgentClient.Target(store.agentHost, store.agentPort, store.token, last, store.device)
+        val preferred = gateway.takeIf { it.isNotEmpty() }?.let { Address(it, store.agentPort) }
+        return AgentClient.Target(store.agentHost, store.agentPort, store.token, last, store.device, preferred)
     }
 
     private val showOffline = Runnable { publish(linkMessage()) }
@@ -377,6 +438,7 @@ object Panel {
         override fun onState(state: String) {
             pcState = state
             followConnection(state)
+            if (state == "online") bridge(false)
             Reports.event("pc $state")
             if (state == "online") {
                 unauthorized = false
@@ -385,10 +447,13 @@ object Panel {
                 reportBattery()
                 reportDevice()
                 agent?.send(message("watch").put("stats", statsWanted))
+                // The PC starts every connection without views: say again what is on the screen.
+                views.resume().forEach { agent?.send(it) }
                 Reports.flush { agent?.send(it) == true }
             } else {
                 lastState = null
                 lastApp = null
+                lastPath = null
                 pressed.clear()
             }
             Log.i(TAG, "pc $state")
@@ -405,6 +470,12 @@ object Panel {
                 store.lastHost = address.host
                 store.lastPort = address.port
             }
+        }
+
+        override fun onLost(reason: String) {
+            bridge(true)
+            // Queued now, in phone.log on the PC after the next connect.
+            Reports.add("link", "connection lost: $reason (screen ${if (screenOn) "on" else "off"}, ${if (plugged) "on power" else "on battery"})")
         }
 
         override fun onFault(where: String, error: Throwable) {
@@ -435,6 +506,7 @@ object Panel {
                 }
                 "state" -> lastState = json
                 "app" -> lastApp = json
+                "path" -> lastPath = json
                 "icon" -> icons[json.optString("ref")] = json
                 "ack" -> {
                     val seq = json.optLong("seq")
@@ -529,6 +601,7 @@ object Panel {
                 Intent.ACTION_BATTERY_CHANGED -> onBattery(intent)
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOn = false
+                    updateLocks()
                     reportScreen()
                     scheduleChef()
                     // Whoever turns the screen on again must not find the PIN pad or menu open.
@@ -536,6 +609,7 @@ object Panel {
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     screenOn = true
+                    updateLocks()
                     reportScreen()
                     reportBattery()
                     agent?.poke()
@@ -552,7 +626,8 @@ object Panel {
         if (level < 0 || scale <= 0) return
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        holdAwake(intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+        plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        updateLocks()
         val next = level * 100 / scale to charging
         if (next == battery) return
         battery = next

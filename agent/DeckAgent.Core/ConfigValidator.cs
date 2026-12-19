@@ -41,6 +41,18 @@ public static partial class ConfigValidator
         else if (c.Plugins.Values.Any(p => p.Allow is null || p.Allow.Any(a => !Plugins.Permissions.All.Contains(a))))
             errors.Add(Lang.T("Unbekannte Plugin-Berechtigung."));
 
+        if (c.Hotspot is not { Ssid: not null, Password: not null } hotspot)
+            errors.Add(Lang.T("Hotspot-Einstellungen sind ungültig."));
+        else
+        {
+            if (hotspot.Ssid.Trim().Length == 0 || System.Text.Encoding.UTF8.GetByteCount(hotspot.Ssid) > 32 || hotspot.Ssid.Any(char.IsControl))
+                errors.Add(Lang.T("Hotspot: der Netzwerkname braucht 1–32 Zeichen."));
+            if (hotspot.Password.Length > 0 && (hotspot.Password.Length is < HotspotConfig.MinPassword or > 63 || hotspot.Password.Any(ch => ch is < ' ' or > '~')))
+                errors.Add(Lang.T("Hotspot: das Passwort braucht 8–63 Zeichen ohne Umlaute."));
+            if (hotspot.Enabled && hotspot.Password.Length == 0)
+                errors.Add(Lang.T("Hotspot: erst ein Passwort eintragen."));
+        }
+
         var pageIds = c.Pages.Select(p => p.Id).ToHashSet();
         if (pageIds.Count != c.Pages.Count) errors.Add(Lang.T("Seiten-IDs müssen eindeutig sein."));
         if (!c.Pages.Any(p => p.Id == c.StartPage && !p.Folder)) errors.Add(Lang.T("Die Startseite fehlt oder ist ein Ordner."));

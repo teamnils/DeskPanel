@@ -212,6 +212,61 @@ public sealed class PluginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_widget_gets_page_open_and_data_even_if_the_phone_was_there_first_and_again_after_a_reconnect()
+    {
+        await using var server = new DeckServer(_store, new ActionExecutor(new FakeSystem()), null, _ => false,
+            new ServerOptions { LoopbackOnly = true, Port = 0 });
+        server.Plugins = _plugins;
+        await server.StartAsync();
+        // Sends data only when told that its widget is open: what arrives on the phone proves the message got there.
+        Script("echo", """
+            [Console]::Out.WriteLine('{"type":"ready"}')
+            while ($null -ne ($l = [Console]::In.ReadLine())) {
+              $m = $l | ConvertFrom-Json
+              if ($m.type -eq 'page') {
+                $seen = "$($m.page) open=$($m.open)"
+                [Console]::Out.WriteLine((@{ type='log'; message=$seen } | ConvertTo-Json -Compress))
+                [Console]::Out.WriteLine((@{ type='status'; ok=$true; message=$seen } | ConvertTo-Json -Compress))
+                if ($m.open) { [Console]::Out.WriteLine((@{ type='data'; page=$m.page; data=@{ got=$seen } } | ConvertTo-Json -Compress)) }
+              }
+            }
+            """, ",\"widgets\":[{\"id\":\"now\",\"name\":\"W\",\"file\":\"w.html\",\"w\":4,\"h\":2}]");
+        File.WriteAllText(Path.Combine(Root, "echo", "w.html"), "<p>w</p>");
+        Enable("echo");
+        const string view = "plugin:echo:now";
+
+        async Task<DeckClient> Phone()
+        {
+            var phone = new DeckClient();
+            await phone.ConnectAsync(new Uri($"ws://127.0.0.1:{server.Port}/ws"), Ct);
+            Assert.True(await phone.AuthenticateAsync(_store.Current.Token, Ct, "phone-1"));
+            await phone.SendAsync(new { type = "screen", on = true }, Ct);
+            await phone.SendAsync(new { type = "widgetsVisible", widgets = new[] { view } }, Ct);
+            return phone;
+        }
+        async Task<string?> Got(DeckClient phone)
+        {
+            var message = await phone.WaitForAsync("pluginData", Ct);
+            Assert.Equal(view, message.GetProperty("page").GetString());
+            return message.GetProperty("data").GetProperty("got").GetString();
+        }
+
+        // The phone reconnects faster than the plugins start (agent restart).
+        using var first = await Phone();
+        await first.SendAsync(new { type = "ping" }, Ct);
+        await first.WaitForAsync("pong", Ct);
+        await _plugins.ReloadAsync();
+        Assert.Equal("now open=True", await Got(first));
+
+        // A new connection of the same phone, as after a short Wi-Fi drop.
+        using var second = await Phone();
+        Assert.Equal("now open=True", await Got(second));
+
+        await second.SendAsync(new { type = "widgetsVisible", widgets = Array.Empty<string>() }, Ct);
+        await WaitUntil(() => (string)Describe("echo")["status"]! == "now open=False", "widget closed");
+    }
+
+    [Fact]
     public async Task Plugin_commands_need_a_permission_and_events_reach_the_plugin()
     {
         await using var server = new DeckServer(_store, new ActionExecutor(new FakeSystem()), null, _ => false,

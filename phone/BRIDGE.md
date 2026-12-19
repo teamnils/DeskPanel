@@ -23,6 +23,8 @@ Messages made by the native side:
 | `pluginPage` | `page`, `html` or `error` | from the agent, answer to `pluginPage` |
 | `pageError` | `error` | a plugin page action failed |
 | `updateStatus` | `text` | progress of the app update |
+| `path` | `path`: `"hotspot"` or `"wlan"`; `hotspot`: the PC's hotspot is running | how this phone reaches the PC; shown in the menu, with a hint if the hotspot would be the better way |
+| `visible` | `on` | the app window went away or came back; while away no widgets or plugin page are kept |
 | `widget` | `widget`, `html` | from the agent, answer to `widgetHtml` |
 | `swipe` | `dir` (1 or -1) | a swipe inside a plugin page that is a swipe page (`deskpanel-swipe:<dir>`) |
 | `home` | | Home button or screen off: close PIN pad, menu and folders |

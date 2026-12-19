@@ -197,6 +197,7 @@ class MainActivity : Activity() {
         when (m.optString("type")) {
             "ready" -> {
                 loaded = true
+                Panel.viewsReset()
                 Log.i("DeskPanel", "ui ready")
                 Panel.attach(sink)
                 Panel.ready()
@@ -274,18 +275,17 @@ class MainActivity : Activity() {
     private fun deliver(json: String) {
         val target = try { JSONObject(json).optString("page") } catch (e: JSONException) { return }
         val script = "window.__deskData&&__deskData(JSON.parse(${JSONObject.quote(json)}).data)"
+        // Kept for a view that is still loading, see onPageFinished.
+        lastData[target] = script
         if (target == pluginPage) pluginWeb?.evaluateJavascript(script, null)
-        widgets.values.filter { it.id == target }.forEach { widget ->
-            lastData[target] = script
-            widget.view.evaluateJavascript(script, null)
-        }
+        widgets.values.filter { it.id == target }.forEach { it.view.evaluateJavascript(script, null) }
     }
 
     private val lastData = mutableMapOf<String, String>()
 
     private fun sandbox(m: JSONObject, onAction: (String) -> Unit): WebView? {
         val rect = m.optJSONObject("rect") ?: return null
-        val widgetId = m.optString("widget")
+        val viewId = m.optString("widget").ifEmpty { m.optString("page") }
         val view = WebView(this)
         view.setBackgroundColor(Color.BLACK)
         view.isVerticalScrollBarEnabled = false
@@ -334,7 +334,7 @@ class MainActivity : Activity() {
 
             // Data that arrived while the page was still loading.
             override fun onPageFinished(v: WebView, url: String) {
-                lastData[widgetId]?.let { v.evaluateJavascript(it, null) }
+                lastData[viewId]?.let { v.evaluateJavascript(it, null) }
             }
         }
         // Touch positions arrive as console lines: unlike navigations they are never merged or dropped.
@@ -365,6 +365,7 @@ class MainActivity : Activity() {
     private fun destroyPlugin() {
         val view = pluginWeb ?: return
         pluginWeb = null
+        lastData.remove(pluginPage) // a page starts empty the next time
         pluginPage = ""
         discard(view)
         handler.postDelayed(::reportMemory, 2000)
@@ -380,6 +381,8 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        // Before the views go: the UI must know that they are gone, and builds them again when shown.
+        if (loaded) sink(JSONObject().put("type", "visible").put("on", false).toString())
         if (pluginWeb != null || widgets.isNotEmpty()) {
             destroyPlugin()
             widgets.keys.toList().forEach(::destroyWidget)
@@ -544,6 +547,7 @@ class MainActivity : Activity() {
         if (loaded) {
             Panel.attach(sink)
             Panel.ready() // catch up with what happened while hidden
+            sink(JSONObject().put("type", "visible").put("on", true).toString())
         }
     }
 

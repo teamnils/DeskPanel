@@ -57,7 +57,8 @@ if ($Mode -eq 'admin') {
 # bundled plugins are replaced on update, your own folders stay
 $bundled = Join-Path $InstallDir 'plugins'
 if (Test-Path $bundled) {
-    foreach ($folder in Get-ChildItem $bundled -Directory) {
+    # only these are ours; every other folder in the data folder belongs to the user
+    foreach ($folder in Get-ChildItem $bundled -Directory | Where-Object Name -in 'beispiel', 'discord', 'obs', 'spiegel') {
         $target = Join-Path $plugins $folder.Name
         if (Test-Path $target) { Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue }
         Copy-Item $folder.FullName $target -Recurse -ErrorAction SilentlyContinue
@@ -71,6 +72,10 @@ if ($Mode -eq 'admin') {
     $common = @{ Group = 'DeskPanel'; Direction = 'Inbound'; Action = 'Allow'; Program = $exe; RemoteAddress = 'LocalSubnet'; Profile = 'Private,Domain' }
     New-NetFirewallRule @common -DisplayName 'DeskPanel WebSocket (TCP 8765)' -Protocol TCP -LocalPort 8765 | Out-Null
     New-NetFirewallRule @common -DisplayName 'DeskPanel Discovery (UDP 8766)' -Protocol UDP -LocalPort 8766 | Out-Null
+    # the PC's own hotspot: Windows puts it in the public profile, so these cover only its network (192.168.137.x)
+    $hotspot = @{ Group = 'DeskPanel'; Direction = 'Inbound'; Action = 'Allow'; Program = $exe; RemoteAddress = '192.168.137.0/24'; Profile = 'Any' }
+    New-NetFirewallRule @hotspot -DisplayName 'DeskPanel Hotspot (TCP 8765)' -Protocol TCP -LocalPort 8765 | Out-Null
+    New-NetFirewallRule @hotspot -DisplayName 'DeskPanel Hotspot (UDP 8766)' -Protocol UDP -LocalPort 8766 | Out-Null
     # the agent runs elevated (sensors): a scheduled task starts it. Without a logon trigger it only starts by hand.
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $reg = @{

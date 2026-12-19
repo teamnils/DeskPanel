@@ -18,6 +18,8 @@ public sealed class DeckConfig
     public string ChefUrl { get; set; } = "";
     public string ChefToken { get; set; } = "";
     public string StartPage { get; set; } = "main";
+    /// <summary>The PC's own Wi-Fi for the phone. Like the other secrets never part of PublicView.</summary>
+    public HotspotConfig Hotspot { get; set; } = new();
     public List<Page> Pages { get; set; } = [];
     /// <summary>Per installed plugin: enabled and its settings. Secrets stay in this admin-only file.</summary>
     public Dictionary<string, PluginConfig> Plugins { get; set; } = [];
@@ -151,6 +153,16 @@ public static class ActionTypes
     public const string Hotkey = "hotkey", Launch = "launch", Url = "url", Media = "media",
         Volume = "volume", Mic = "mic", Text = "text", Command = "command", Multi = "multi",
         Page = "page", Lock = "lock", Plugin = "plugin";
+}
+
+public sealed class HotspotConfig
+{
+    public const int MinPassword = 8;
+
+    /// <summary>Start it with the agent and keep it on.</summary>
+    public bool Enabled { get; set; }
+    public string Ssid { get; set; } = "DeskPanel";
+    public string Password { get; set; } = "";
 }
 
 public sealed class PluginConfig

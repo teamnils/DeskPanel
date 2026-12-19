@@ -35,6 +35,15 @@
       <p class="hint" data-i18n>Wird beim Koppeln verschlüsselt ans Handy übergeben. http:// nur im privaten Netz; das Token geht dann unverschlüsselt durchs Netz.</p>
       <h2>Plugins</h2>
       <button id="plugins-open" type="button" data-i18n>Plugins verwalten</button>
+      <div id="hotspot" hidden>
+        <h2>Hotspot</h2>
+        <label class="check"><input id="hs-enabled" type="checkbox"> <span data-i18n>Hotspot automatisch starten</span></label>
+        <label><span data-i18n>Netzwerkname (SSID)</span> <input id="hs-ssid" maxlength="32" autocomplete="off"></label>
+        <label><span data-i18n>Passwort</span> <input id="hs-password" type="password" minlength="8" maxlength="63" autocomplete="new-password"></label>
+        <p class="hint" data-i18n>Band: 2,4 GHz (fest, weil das Panel-Handy kein 5 GHz kann). Zum Schalten erst speichern.</p>
+        <p id="hs-status" role="status" aria-live="polite"></p>
+        <button id="hs-switch" type="button"></button>
+      </div>
       <h2 data-i18n>Handy koppeln</h2>
       <button id="pair" type="button" data-i18n>Kopplung starten</button>
       <div id="pairing" role="status" aria-live="polite"></div>

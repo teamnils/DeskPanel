@@ -59,6 +59,11 @@ internal static class Program
                 Audio.IsMicMuted, new ServerOptions { LoopbackOnly = loopback });
             Task.Run(server.StartAsync).GetAwaiter().GetResult();
 
+            var hotspot = new HotspotService(store, new PowerShellHotspot(Path.Combine(AppContext.BaseDirectory, "hotspot.ps1")));
+            server.Hotspot = hotspot;
+            // A development run on this PC only must not switch the Wi-Fi on.
+            if (!loopback) hotspot.Start();
+
             // Plugin code never runs elevated: the elevated agent goes through the host process.
             IPluginLauncher launcher = Environment.IsPrivilegedProcess ? new HostLauncher() : new DirectLauncher();
             var plugins = new PluginManager(Path.Combine(dataDir, "plugins"), store, launcher);
@@ -77,10 +82,11 @@ internal static class Program
                 File.WriteAllText(Path.Combine(dataDir, "editor-url.txt"), editor.CreateLoginUrl());
 
             using (new ForegroundWatcher(exe => _ = server.ShowAppAsync(exe)))
-                Application.Run(new TrayContext(dataDir, editor));
+                Application.Run(new TrayContext(dataDir, editor, server));
             Task.Run(async () =>
             {
                 await editor.DisposeAsync();
+                await hotspot.DisposeAsync();
                 await plugins.DisposeAsync();
                 await server.DisposeAsync();
             }).GetAwaiter().GetResult();
@@ -106,7 +112,7 @@ internal sealed class TrayContext : ApplicationContext
 {
     private readonly NotifyIcon _icon;
 
-    public TrayContext(string dataDir, EditorServer editor)
+    public TrayContext(string dataDir, EditorServer editor, DeckServer server)
     {
         var menu = new ContextMenuStrip();
         // The browser runs without admin rights; the link logs in once.
@@ -135,6 +141,17 @@ internal sealed class TrayContext : ApplicationContext
         Lang.Changed += _onLanguage;
         _icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "DeskPanel DeckAgent", ContextMenuStrip = menu, Visible = true };
         _icon.DoubleClick += (_, _) => OpenEditor();
+        // The tooltip says how the phone is connected. Events come from server threads.
+        _ = menu.Handle;
+        server.PathsChanged += () =>
+        {
+            if (menu.IsDisposed) return;
+            menu.BeginInvoke(() =>
+            {
+                var paths = server.PhonePaths.Select(p => p == "hotspot" ? "Hotspot" : "WLAN").ToArray();
+                _icon.Text = paths.Length == 0 ? "DeskPanel DeckAgent" : "DeskPanel: " + string.Join(", ", paths);
+            });
+        };
     }
 
     private readonly Action _onLanguage;

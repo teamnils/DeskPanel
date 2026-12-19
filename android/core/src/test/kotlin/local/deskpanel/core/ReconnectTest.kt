@@ -22,6 +22,7 @@ import kotlin.test.assertTrue
 private class FakeAgent(port: Int, private val token: String) : WebSocketServer(InetSocketAddress("127.0.0.1", port)) {
     private val nonces = ConcurrentHashMap<WebSocket, String>()
     val devices = CopyOnWriteArrayList<String>()
+    val views = CopyOnWriteArrayList<String>()
 
     init {
         isReuseAddr = true
@@ -49,6 +50,8 @@ private class FakeAgent(port: Int, private val token: String) : WebSocketServer(
                 conn.send(JSONObject().put("type", "config").toString())
             }
             "ping" -> conn.send("{\"type\":\"pong\"}")
+            "widgetsVisible" -> views += json.getJSONArray("widgets").join(",")
+            "pluginPage" -> views += json.getString("page")
         }
     }
 
@@ -147,6 +150,40 @@ class ReconnectTest {
         return client
     }
 
+    @Test
+    fun saysWhatIsOnTheScreenAgainAfterEveryReconnect() {
+        val port = freePort()
+        var agent = startAgent(port)
+        closeables += { agent.stop(0) }
+        val views = ViewState()
+        views.widgets(listOf("plugin:spotify:now"))
+        lateinit var client: AgentClient
+        val watch = object : AgentClient.Listener {
+            val online = java.util.concurrent.Semaphore(0)
+            override fun onState(state: String) {
+                if (state != "online") return
+                views.resume().forEach { client.send(it) }
+                online.release()
+            }
+            override fun onMessage(json: JSONObject) {}
+        }
+        client = AgentClient({ AgentClient.Target("127.0.0.1", port, token) }, watch, { null })
+        closeables += { client.stop() }
+        client.start()
+        assertTrue(watch.online.tryAcquire(5, TimeUnit.SECONDS))
+        Thread.sleep(300)
+        assertTrue(agent.views.any { "plugin:spotify:now" in it }, "first connection: ${agent.views}")
+
+        agent.stop(0)
+        agent = startAgent(port)
+        assertTrue(watch.online.tryAcquire(10, TimeUnit.SECONDS), "back")
+        Thread.sleep(300)
+        assertTrue(agent.views.any { "plugin:spotify:now" in it }, "after the reconnect: ${agent.views}")
+
+        views.clear()
+        assertTrue(views.resume().isEmpty())
+    }
+
     private fun ms(from: Long) = (System.nanoTime() - from) / 1_000_000
 
     @Test
@@ -228,6 +265,45 @@ class ReconnectTest {
         results += "no address entered, remembered one: online after ${ms(start)} ms, searched=$searched"
         assertTrue(!searched, "the LAN must not be searched when the last address works")
         assertTrue(agent.devices.contains("install-1"), "the installation id is sent")
+    }
+
+    @Test
+    fun triesTheGatewayFirstAndFallsBackAndReturns() {
+        val home = freePort()
+        val hotspot = freePort()
+        val homeAgent = startAgent(home)
+        var hotspotAgent = startAgent(hotspot)
+        closeables += { homeAgent.stop(0) }
+        closeables += { hotspotAgent.stop(0) }
+        var gateway: Address? = Address("127.0.0.1", hotspot)
+        val remembered = CopyOnWriteArrayList<Int>()
+        val lost = CopyOnWriteArrayList<String>()
+        val online = java.util.concurrent.Semaphore(0)
+        val listener = object : AgentClient.Listener {
+            override fun onState(state: String) { if (state == "online") online.release() }
+            override fun onMessage(json: JSONObject) {}
+            override fun onAddress(address: Address) { remembered += address.port }
+            override fun onLost(reason: String) { lost += reason }
+        }
+        val client = AgentClient({ AgentClient.Target("127.0.0.1", home, token, preferred = gateway) }, listener, { null })
+        closeables += { client.stop() }
+        client.start()
+        assertTrue(online.tryAcquire(5, TimeUnit.SECONDS))
+        assertTrue(remembered.isEmpty(), "the gateway is used and not remembered: $remembered")
+
+        hotspotAgent.stop(0) // the hotspot drops
+        val cut = System.nanoTime()
+        assertTrue(online.tryAcquire(10, TimeUnit.SECONDS), "back over the stored address")
+        results += "preferred way lost: online over the stored address after ${ms(cut)} ms"
+        assertTrue(remembered.last() == home)
+        assertTrue(lost.single().startsWith("closed by the PC"), "the reason: $lost")
+
+        hotspotAgent = startAgent(hotspot)
+        gateway = Address("127.0.0.1", hotspot)
+        client.reconnect("the Wi-Fi network changed")
+        assertTrue(online.tryAcquire(10, TimeUnit.SECONDS), "back on the preferred way")
+        assertTrue(remembered.size == 1, "$remembered")
+        assertTrue("the Wi-Fi network changed" in lost, "$lost")
     }
 
     @Test

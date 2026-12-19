@@ -21,6 +21,10 @@ public sealed class ServerOptions
     public TimeSpan AuthTimeout { get; init; } = TimeSpan.FromSeconds(5);
     /// <summary>The phone app offered for download while pairing is open.</summary>
     public string ApkPath { get; init; } = Path.Combine(AppContext.BaseDirectory, "DeskPanel.apk");
+    /// <summary>The PC's address on its own hotspot: a phone that reaches it there came over the hotspot.</summary>
+    public Func<IPAddress> HotspotAddress { get; init; } = HotspotService.Address;
+    /// <summary>A phone that pings and has its screen on is cut off after this silence; its socket is dead.</summary>
+    public TimeSpan SilenceLimit { get; init; } = TimeSpan.FromSeconds(6);
 }
 
 /// <summary>
@@ -58,6 +62,27 @@ public sealed class DeckServer : IAsyncDisposable
 
     public string ApkPath => _options.ApkPath;
 
+    private HotspotService? _hotspot;
+    public HotspotService? Hotspot
+    {
+        get => _hotspot;
+        set
+        {
+            _hotspot = value;
+            if (value is null) return;
+            // Tells a phone on the home Wi-Fi that the better way has appeared (or gone).
+            value.Changed += () => { foreach (var c in _clients.Keys) _ = c.SendAsync(PathMessage(c), "path"); };
+        }
+    }
+
+    /// <summary>A phone connected or left.</summary>
+    public event Action? PathsChanged;
+
+    /// <returns>"hotspot" and/or "wlan" for the connected phones.</returns>
+    public IReadOnlyList<string> PhonePaths => _clients.Keys.Select(c => c.Path).Distinct().Order().ToList();
+
+    private object PathMessage(Client client) => new { type = "path", path = client.Path, hotspot = _hotspot?.Status.Running == true };
+
     private PluginManager? _plugins;
     public PluginManager? Plugins
     {
@@ -71,9 +96,9 @@ public sealed class DeckServer : IAsyncDisposable
             value.Command += command => { foreach (var c in _clients.Keys) _ = c.SendAsync(command); };
             value.PageData += (page, data) =>
             {
-                // Live data is dropped rather than queued while the phone is still busy with the last one.
-                foreach (var c in _clients.Keys.Where(c => (c.OpenPage == page || c.Widgets.Contains(page)) && c.ScreenOn && !c.Busy))
-                    _ = c.SendAsync(new { type = "pluginData", page, data });
+                // While the phone is still busy only the newest data of each view waits; older data is dropped.
+                foreach (var c in _clients.Keys.Where(c => (c.OpenPage == page || c.Widgets.Contains(page)) && c.ScreenOn))
+                    c.QueueData(page, new { type = "pluginData", page, data });
             };
         }
     }
@@ -145,13 +170,13 @@ public sealed class DeckServer : IAsyncDisposable
         _frontApp = exe;
         _plugins?.Publish("app", new() { ["exe"] = exe });
         var message = AppMessage();
-        foreach (var client in _clients.Keys) await client.SendAsync(message);
+        await Task.WhenAll(_clients.Keys.Select(c => c.SendAsync(message, "app")));
     }
 
     /// <summary>Switches the page on every connected phone.</summary>
     public async Task NavigateAsync(string page)
     {
-        foreach (var client in _clients.Keys) await client.SendAsync(new { type = "navigate", page });
+        await Task.WhenAll(_clients.Keys.Select(c => c.SendAsync(new { type = "navigate", page })));
     }
 
     private async Task SendIconAsync(Client client, string reference)
@@ -183,7 +208,7 @@ public sealed class DeckServer : IAsyncDisposable
         {
             using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, _stop.Token);
-            var client = new Client(socket);
+            var client = new Client(socket) { Path = HotspotService.PathOf(ctx.Connection.RemoteIpAddress, _options.HotspotAddress()) };
             var result = await AuthenticateAsync(client, key, linked.Token);
             if (result == Login.Aborted)
             {
@@ -323,20 +348,31 @@ public sealed class DeckServer : IAsyncDisposable
     private async Task ServeAsync(Client client, string key, CancellationToken ct)
     {
         _clients[client] = 0;
-        Log.Write($"client connected {key}");
+        Log.Write($"client connected {key} via {client.Path}");
         ReplaceEarlier(client);
         PublishPhones();
+        PathsChanged?.Invoke();
         try
         {
             await client.SendAsync(ConfigMessage(_store.Current));
+            await client.SendAsync(PathMessage(client), "path");
             await SendStateAsync(client);
-            if (_frontApp is not null) await client.SendAsync(AppMessage());
+            if (_frontApp is not null) await client.SendAsync(AppMessage(), "app");
             while (!ct.IsCancellationRequested)
             {
                 using var message = await client.ReceiveAsync(MaxMessageBytes, ct);
-                if (message is null) break;
+                if (message is null)
+                {
+                    client.Ends(client.ClosedByPhone());
+                    break;
+                }
+                client.LastReceived = Environment.TickCount64;
                 // A regenerated token drops sessions that logged in with the old one.
-                if (client.Token != _store.Current.Token) break;
+                if (client.Token != _store.Current.Token)
+                {
+                    client.Ends("the token was renewed");
+                    break;
+                }
                 try { Handle(client, message.RootElement, ct); }
                 // One odd message must not end the connection (and with it the phone's page).
                 catch (Exception e) when (e is not OperationCanceledException)
@@ -347,7 +383,11 @@ public sealed class DeckServer : IAsyncDisposable
         }
         catch (JsonException)
         {
-            Log.Write($"invalid message from {key}, closing");
+            client.Ends("invalid message");
+        }
+        catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException)
+        {
+            client.Ends(ct.IsCancellationRequested ? "the agent stops or the request was aborted" : $"connection lost: {e.Message}");
         }
         finally
         {
@@ -355,8 +395,9 @@ public sealed class DeckServer : IAsyncDisposable
             foreach (var widget in client.Widgets) _plugins?.PageOpen(widget, false);
             _clients.TryRemove(client, out _);
             PublishPhones();
+            PathsChanged?.Invoke();
             await client.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye");
-            Log.Write($"client disconnected {key}");
+            Log.Write($"client disconnected {key}: {client.EndReason ?? "unknown"}");
         }
     }
 
@@ -368,6 +409,7 @@ public sealed class DeckServer : IAsyncDisposable
         {
             Log.Write("earlier connection of the same phone replaced");
             _clients.TryRemove(other, out _);
+            other.Ends("replaced by a new connection of the same phone");
             other.Abort();
         }
     }
@@ -415,7 +457,8 @@ public sealed class DeckServer : IAsyncDisposable
                 break;
             // The phone's heartbeat: it notices a vanished PC by missing answers.
             case "ping":
-                _ = client.SendAsync(new { type = "pong" });
+                client.Pings = true;
+                _ = client.SendAsync(new { type = "pong" }, "pong");
                 break;
             case "report" when Str(m, "kind") is { } kind && Str(m, "text") is { } text:
                 if (client.AllowReport()) WritePhoneReport(client, kind, text, Num(m, "at"));
@@ -453,12 +496,18 @@ public sealed class DeckServer : IAsyncDisposable
                 break;
             // Which widgets are on the screen now.
             case "widgetsVisible" when m.TryGetProperty("widgets", out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() <= 8:
+                // Kept even while the plugin is still starting: it is told about open views once it is ready.
                 var visible = list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)
-                    .Where(id => _plugins?.PageHtml(id) is not null).ToHashSet();
+                    .Where(PluginManager.IsViewId).ToHashSet();
                 var before = client.Widgets;
                 client.Widgets = visible;
+                if (!visible.SetEquals(before)) Log.Write($"phone widgets on screen: {(visible.Count == 0 ? "none" : string.Join(' ', visible))}");
                 foreach (var id in before.Except(visible)) _plugins?.PageOpen(id, false);
-                foreach (var id in visible.Except(before)) _plugins?.PageOpen(id, true);
+                foreach (var id in visible.Except(before))
+                {
+                    Replay(client, id);
+                    _plugins?.PageOpen(id, true);
+                }
                 break;
             // Only an action the manifest lists for this widget, and only while it is shown.
             case "widgetAction" when Str(m, "widget") is { } from && Str(m, "action") is { } what && client.Widgets.Contains(from):
@@ -526,7 +575,15 @@ public sealed class DeckServer : IAsyncDisposable
     {
         var html = _plugins?.PageHtml(page);
         await client.SendAsync(new { type = "pluginPage", page, html, error = html is null ? Lang.T("Plugin-Seite nicht verfügbar.") : null });
-        if (html is not null) _plugins!.PageOpen(page, true);
+        if (html is null) return;
+        Replay(client, page);
+        _plugins!.PageOpen(page, true);
+    }
+
+    /// <summary>A view starts empty: it gets the last data of its plugin at once, then the fresh one.</summary>
+    private void Replay(Client client, string page)
+    {
+        if (_plugins?.LastData(page) is { } data) client.QueueData(page, new { type = "pluginData", page, data });
     }
 
     private async Task PageActionAsync(Client client, string page, string action, CancellationToken ct)
@@ -572,7 +629,8 @@ public sealed class DeckServer : IAsyncDisposable
             Log.Write($"press id={button.Id} type={button.Action.Type} seq={seq} ok={error is null} exec={execMs:F1}ms");
             if (button.Action.Type is ActionTypes.Mic or ActionTypes.Multi)
             {
-                foreach (var c in _clients.Keys) await SendStateAsync(c);
+                // Side by side: one slow phone must not hold up the others.
+                await Task.WhenAll(_clients.Keys.Select(SendStateAsync));
             }
         }
     }
@@ -603,7 +661,7 @@ public sealed class DeckServer : IAsyncDisposable
         {
             type = "state", buttons, plugins,
             looks = _plugins?.Looks(), slot = _plugins?.Slot(), brightness = _plugins?.Brightness(),
-        });
+        }, "state");
     }
 
     /// <summary>~1 Hz, and only while a phone reports its screen as on.</summary>
@@ -612,6 +670,12 @@ public sealed class DeckServer : IAsyncDisposable
         var statsFailed = false;
         while (!_stop.Token.WaitHandle.WaitOne(1000))
         {
+            foreach (var c in _clients.Keys)
+            {
+                if (!c.Pings || !c.ScreenOn || Environment.TickCount64 - c.LastReceived <= _options.SilenceLimit.TotalMilliseconds) continue;
+                c.Ends($"silent for more than {_options.SilenceLimit.TotalSeconds:0.#} s (no ping)");
+                c.Abort();
+            }
             var watching = _clients.Keys.Where(c => c.ScreenOn).ToList();
             if (watching.Count == 0) continue;
             try
@@ -623,7 +687,7 @@ public sealed class DeckServer : IAsyncDisposable
                 if (_stats is not null && wanting.Count > 0)
                 {
                     var stats = _stats.Read();
-                    foreach (var c in wanting) _ = c.SendAsync(stats);
+                    foreach (var c in wanting) _ = c.SendAsync(stats, "stats");
                 }
                 statsFailed = false;
             }
@@ -656,6 +720,7 @@ public sealed class DeckServer : IAsyncDisposable
     {
         private readonly SemaphoreSlim _sendGate = new(1, 1);
         public string Token { get; set; } = "";
+        public string Path { get; init; } = "wlan";
         public string Device { get; set; } = "";
         public volatile bool ScreenOn;
         /// <summary>Whether the phone shows the PC values right now; true until it says otherwise (older apps never do).</summary>
@@ -665,7 +730,9 @@ public sealed class DeckServer : IAsyncDisposable
         /// <summary>The widgets this phone is showing. Replaced as a whole, never changed in place.</summary>
         public volatile HashSet<string> Widgets = [];
         public volatile bool Updating;
-        public bool Busy => _sendGate.CurrentCount == 0;
+
+        /// <summary>Live data: one message per view waits at most, a newer one takes its place.</summary>
+        public void QueueData(string page, object message) => _ = SendAsync(message, "data:" + page);
 
         private long _moveSecond;
         private int _moves;
@@ -691,18 +758,125 @@ public sealed class DeckServer : IAsyncDisposable
         public string LastMic { get; set; } = "";
         public (long, bool)? Battery { get; set; }
 
-        public async Task SendAsync(object message)
+        private const int MaxQueued = 128;
+
+        private sealed class Outgoing(byte[] bytes, string? key)
         {
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(message, message.GetType(), ConfigStore.Wire);
-            await _sendGate.WaitAsync();
-            try
+            public byte[] Bytes = bytes;
+            public readonly string? Key = key;
+            public readonly TaskCompletionSource Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        private readonly LinkedList<Outgoing> _queue = new();
+        private bool _pumping;
+        private int _dropped;
+        private long _droppedLogged;
+
+        public volatile bool Pings;
+        public long LastReceived = Environment.TickCount64;
+        public string? EndReason { get; private set; }
+
+        /// <summary>The first reason counts; what follows is its consequence.</summary>
+        public void Ends(string reason) => EndReason ??= reason;
+
+        public string ClosedByPhone() => socket.CloseStatus is { } status
+            ? $"closed by the phone ({(int)status} {socket.CloseStatusDescription})".Replace(" )", ")")
+            : "closed by the phone";
+
+        /// <summary>
+        /// Hands a message to this phone's queue; one writer sends it, so a slow phone holds up nobody else.
+        /// </summary>
+        /// <param name="key">
+        /// For snapshots (state, stats, live data): a newer one takes the place of a waiting older one, and they
+        /// may be dropped. Without a key the message is kept; if those alone fill the queue the phone is cut off.
+        /// </param>
+        /// <returns>Done when the message is sent or given up.</returns>
+        public Task SendAsync(object message, string? key = null)
+        {
+            var next = new Outgoing(JsonSerializer.SerializeToUtf8Bytes(message, message.GetType(), ConfigStore.Wire), key);
+            var stuck = false;
+            lock (_queue)
             {
-                if (socket.State != WebSocketState.Open) return;
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, timeout.Token);
+                if (key is not null)
+                {
+                    for (var node = _queue.First; node is not null; node = node.Next)
+                    {
+                        if (node.Value.Key != key) continue;
+                        node.Value.Bytes = next.Bytes;
+                        Dropped();
+                        return node.Value.Done.Task;
+                    }
+                }
+                if (_queue.Count >= MaxQueued)
+                {
+                    var oldest = _queue.First;
+                    while (oldest is not null && oldest.Value.Key is null) oldest = oldest.Next;
+                    if (oldest is null) stuck = true;
+                    else
+                    {
+                        _queue.Remove(oldest);
+                        oldest.Value.Done.TrySetResult();
+                        Dropped();
+                    }
+                }
+                if (!stuck)
+                {
+                    _queue.AddLast(next);
+                    if (!_pumping)
+                    {
+                        _pumping = true;
+                        _ = PumpAsync();
+                    }
+                }
             }
-            catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException) { }
-            finally { _sendGate.Release(); }
+            if (stuck)
+            {
+                Ends($"the phone does not take messages ({MaxQueued} waiting)");
+                Abort();
+                next.Done.TrySetResult();
+            }
+            return next.Done.Task;
+        }
+
+        private void Dropped()
+        {
+            _dropped++;
+            var now = Environment.TickCount64;
+            if (now - _droppedLogged < 10_000 && _droppedLogged != 0) return;
+            _droppedLogged = now;
+            Log.Write($"slow phone: {_dropped} older message(s) dropped in favour of newer ones");
+            _dropped = 0;
+        }
+
+        private async Task PumpAsync()
+        {
+            await Task.Yield();
+            while (true)
+            {
+                Outgoing next;
+                lock (_queue)
+                {
+                    if (_queue.First is not { } first) { _pumping = false; return; }
+                    next = first.Value;
+                    _queue.RemoveFirst();
+                }
+                await _sendGate.WaitAsync();
+                try
+                {
+                    if (socket.State != WebSocketState.Open) continue;
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await socket.SendAsync(next.Bytes, WebSocketMessageType.Text, true, timeout.Token);
+                }
+                catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException or ObjectDisposedException)
+                {
+                    Ends(e is OperationCanceledException ? "sending took longer than 5 s" : $"sending failed: {e.Message}");
+                }
+                finally
+                {
+                    _sendGate.Release();
+                    next.Done.TrySetResult();
+                }
+            }
         }
 
         public async Task<JsonDocument?> ReceiveAsync(int maxBytes, CancellationToken ct)

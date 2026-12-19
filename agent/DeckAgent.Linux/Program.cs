@@ -123,7 +123,8 @@ internal static class Program
         var bundled = Path.Combine(AppContext.BaseDirectory, "plugins");
         if (!Directory.Exists(bundled)) return;
         Directory.CreateDirectory(target);
-        foreach (var folder in Directory.GetDirectories(bundled))
+        // Only these are ours; every other folder in the data folder belongs to the user.
+        foreach (var folder in Directory.GetDirectories(bundled).Where(f => Path.GetFileName(f) is "beispiel" or "discord" or "obs" or "spiegel"))
         {
             var dest = Path.Combine(target, Path.GetFileName(folder));
             if (Directory.Exists(dest)) Directory.Delete(dest, true);

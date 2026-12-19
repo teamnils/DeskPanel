@@ -835,8 +835,51 @@ function render() {
   $('chef-url').value = config.chefUrl || '';
   $('chef-token').value = config.chefToken || '';
   $('chef-token').placeholder = config.hasChefToken ? t('gespeichert (leer = behalten)') : t('vom Server');
+  $('hs-enabled').checked = config.hotspot.enabled;
+  $('hs-ssid').value = config.hotspot.ssid;
+  $('hs-password').value = config.hotspot.password || '';
+  $('hs-password').placeholder = config.hotspot.hasPassword ? t('gespeichert (leer = behalten)') : t('mindestens 8 Zeichen');
   applyAccent();
 }
+
+/* ---------- hotspot ---------- */
+
+let hotspotTimer = null;
+let hotspotRunning = false;
+
+function showHotspot(h) {
+  $('hotspot').hidden = !h.supported;
+  if (!h.supported) return;
+  hotspotRunning = h.running;
+  const phones = h.phones.map((p) => (p === 'hotspot' ? 'Hotspot' : 'WLAN')).join(', ');
+  const lines = [h.running ? t`Läuft, verbundene Geräte: ${h.clients}` : t('Aus')];
+  if (h.error) lines.push(h.error);
+  if (phones) lines.push(t`Handy verbunden über: ${phones}`);
+  $('hs-status').replaceChildren(...lines.map((line) => el('span', { className: line === h.error ? 'line bad' : 'line' }, line)));
+  $('hs-switch').textContent = h.running ? t('Hotspot jetzt stoppen') : t('Hotspot jetzt starten');
+}
+
+// Asks again every few seconds; one timer, also after a button press.
+async function watchHotspot(request) {
+  clearTimeout(hotspotTimer);
+  try {
+    showHotspot(await (request || api('/api/hotspot')));
+  } catch (error) {
+    if (request) showErrors(error.message.split('\n'));
+  }
+  clearTimeout(hotspotTimer);
+  hotspotTimer = setTimeout(watchHotspot, 5000);
+}
+
+$('hs-switch').addEventListener('click', () => {
+  if (dirty) { showErrors([t('Erst speichern oder verwerfen.')]); return; }
+  showErrors([]);
+  $('hs-status').textContent = t('Schaltet …');
+  watchHotspot(api('/api/hotspot', 'POST', { on: !hotspotRunning }));
+});
+$('hs-enabled').addEventListener('change', (e) => { config.hotspot.enabled = e.target.checked; changed(); });
+$('hs-ssid').addEventListener('input', (e) => { config.hotspot.ssid = e.target.value; changed(); });
+$('hs-password').addEventListener('input', (e) => { config.hotspot.password = e.target.value; changed(); });
 
 /* ---------- pairing ---------- */
 
@@ -912,6 +955,7 @@ $('lang').addEventListener('change', (e) => attempt(async () => {
   useLanguage(await api('/api/language', 'PUT', { setting: e.target.value }));
   render();
   renderPlugins();
+  watchHotspot();
   if (pairingOpen) showPairing(await api('/api/pairing'));
   if (dirty) say(t('Nicht gespeicherte Änderungen')); else say(t('Geladen'));
 }));
@@ -928,4 +972,5 @@ addEventListener('keydown', (e) => {
   await attempt(async () => { useLanguage(await api('/api/language')); });
   await attempt(async () => { iconSet = await (await fetch('/icons.json')).json(); });
   await load();
+  watchHotspot();
 })();

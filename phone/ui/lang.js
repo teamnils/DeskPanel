@@ -41,6 +41,8 @@
     'PC offline: nichts ausgeführt': 'PC offline: nothing ran',
     'Keine Antwort vom PC': 'No answer from the PC',
     'Aktion fehlgeschlagen': 'Action failed',
+    'Verbunden über {0}': 'Connected over {0}',
+    'Der PC-Hotspot ist an. Dieses Handy damit verbinden.': 'The PC hotspot is on. Connect this phone to it.',
     'Gesperrt, bitte kurz warten': 'Locked, please wait',
     'Falsche PIN': 'Wrong PIN',
     '30 Sekunden gesperrt': 'Locked for 30 seconds',

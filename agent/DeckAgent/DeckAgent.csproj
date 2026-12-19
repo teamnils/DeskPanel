@@ -16,5 +16,7 @@
   <ItemGroup>
     <!-- Bundled plugins travel with the published agent; install.ps1 puts them into the data folder. -->
     <Content Include="..\..\plugins\**\*" Link="plugins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Drives the Windows Mobile Hotspot; installed next to the program, writable by admins only. -->
+    <Content Include="hotspot.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

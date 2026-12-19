@@ -209,7 +209,14 @@ Same rules and the same `DeskPlugin` API as pages (`onData`, `action`). Differen
 - Data: `{"type":"data","page":"<widget-id>","data":{…}}` goes to all visible copies.
 - When a page with the widget appears or is left,
   `{"type":"page","page":"<widget-id>","open":true|false}` arrives. On `open: true` send **all** data
-  again: the widget starts empty each time. The same happens after a restart of the plugin.
+  again: the widget starts empty each time. The same happens after a restart of the plugin and after the phone
+  has reconnected.
+- DeskPanel keeps the last `data` of each view and hands it to a view that just opened, so it is not empty
+  until your next message. Send fresh data on `open: true` all the same.
+- While a phone is slow, only the newest `data` of each view waits for it; older ones are dropped. Do not
+  rely on every single message arriving: put heavy, rarely changing content (images) in the message after
+  `open: true` and when it changes.
+- The panel's accent colour is available as `var(--accent, #F29537)` in pages and widgets.
 - On a widget you cannot swipe between pages.
 
 Example: `plugins\beispiel\widget.html` (counter, last greeting, clock, one button).

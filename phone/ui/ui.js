@@ -18,6 +18,7 @@
   var widgetViews = {};
   var widgetsReported = '';
   var widgetTimer = null;
+  var hidden = false; // the app is not on the screen: the native plugin views are gone
   var seq = 0;
   var pending = new Map();
   var toastTimer = null;
@@ -392,10 +393,13 @@
 
     var badge = $('pc-badge');
     var pc = state.link.pc;
-    badge.hidden = pc === 'online';
-    badge.className = pc === 'connecting' ? 'wait' : '';
+    // Online it says which way the phone reaches the PC.
+    badge.hidden = pc === 'online' && !state.path;
+    badge.className = pc === 'connecting' ? 'wait' : pc === 'online' ? 'path' : '';
     clear(badge);
-    if (pc !== 'online') {
+    if (pc === 'online') {
+      if (state.path) badge.appendChild(document.createTextNode(state.path.path === 'hotspot' ? 'Hotspot' : 'WLAN'));
+    } else {
       if (pc === 'offline') badge.appendChild(icon('wifi-off'));
       var label = state.link.unauthorized ? t('Neu koppeln') : pc === 'offline' ? t('PC offline') : t('Verbinde …');
       badge.appendChild(document.createTextNode(label));
@@ -589,7 +593,7 @@
   /* Requests, keeps or destroys the sandbox so that it matches what is on screen. */
   function syncPluginView() {
     var page = currentPage();
-    var wanted = page && page.plugin && state.link.pc === 'online' && $('overlay').hidden ? page.id : null;
+    var wanted = !hidden && page && page.plugin && state.link.pc === 'online' && $('overlay').hidden ? page.id : null;
     if (pluginView && pluginView.page !== wanted) closePluginView();
     if (wanted && !pluginView) {
       pluginView = { page: wanted };
@@ -624,7 +628,9 @@
 
   function sandboxDocument(html, swipe) {
     var doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-    return '<!doctype html>' + PLUGIN_SHIM + (swipe ? swipeShim(swipe) : '') + (doctype ? html.slice(doctype[0].length) : html);
+    // The accent colour of the panel; a plugin reads it with var(--accent, <its own>).
+    var accent = state.config && /^#[0-9a-f]{6}$/i.test(state.config.accent) ? '<style>:root{--accent:' + state.config.accent + '}</style>' : '';
+    return '<!doctype html>' + PLUGIN_SHIM + accent + (swipe ? swipeShim(swipe) : '') + (doctype ? html.slice(doctype[0].length) : html);
   }
 
   function rectOf(node) {
@@ -642,7 +648,7 @@
 
   function widgetsAllowed() {
     var page = currentPage();
-    return Boolean(page && !page.plugin && state.link.pc === 'online' && $('overlay').hidden && !(gesture && gesture.swiping));
+    return Boolean(!hidden && page && !page.plugin && state.link.pc === 'online' && $('overlay').hidden && !(gesture && gesture.swiping));
   }
 
   /* Creates and destroys the sandboxes so that they match what is on screen. */
@@ -928,10 +934,17 @@
       choices.appendChild(node);
     });
     box.appendChild(el('h2', null, t('Menü')));
+    if (state.path && state.link.pc === 'online') {
+      box.appendChild(el('p', null, t('Verbunden über {0}', state.path.path === 'hotspot' ? 'Hotspot' : 'WLAN')));
+      if (betterWay()) box.appendChild(el('p', null, t('Der PC-Hotspot ist an. Dieses Handy damit verbinden.')));
+    }
     box.appendChild(choices);
     box.appendChild(button('plain', t('Zurück zum Panel'), closeOverlay));
     showOverlay(box, 30000);
   }
+
+  // The phone is on the home Wi-Fi although the PC offers its hotspot; which network is joined is Android's choice.
+  function betterWay() { return Boolean(state.path && state.path.path === 'wlan' && state.path.hotspot); }
 
   var pairStatus = null;
   var updateLine = null;
@@ -1057,10 +1070,17 @@
   }
 
   var handlers = {
+    path: function (m) {
+      var before = betterWay();
+      state.path = m;
+      renderBar();
+      if (betterWay() && !before) toast(t('Der PC-Hotspot ist an. Dieses Handy damit verbinden.'));
+    },
     link: function (m) {
       var wasOnline = state.link.pc === 'online';
       state.link = { pc: m.pc, server: m.server, unauthorized: Boolean(m.unauthorized) };
       if (m.pc !== 'online') {
+        state.path = null;
         state.stats = null;
         state.mic = {};
         state.plugins = {};
@@ -1146,6 +1166,12 @@
     },
     // The native side detected the long press itself.
     exit: function () { if ($('overlay').hidden) openExit(); },
+    visible: function (m) {
+      hidden = !m.on;
+      if (hidden) widgetViews = {};
+      syncPluginView();
+      syncWidgets();
+    },
     home: function () {
       closeOverlay();
       state.folders = [];

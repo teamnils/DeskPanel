@@ -48,6 +48,19 @@ public sealed class EditorServer : IAsyncDisposable
         (_store, _icons, _executor, _navigate, _pickFile, _server) = (store, icons, executor, navigate, pickFile, server);
     }
 
+    private object HotspotState()
+    {
+        var status = _server?.Hotspot?.Status;
+        return new
+        {
+            supported = status?.Supported == true,
+            running = status?.Running == true,
+            clients = status?.Clients ?? 0,
+            error = status?.Error,
+            phones = _server?.PhonePaths ?? [],
+        };
+    }
+
     private object PairingState()
     {
         var window = _server?.Pairing.Current;
@@ -192,6 +205,19 @@ public sealed class EditorServer : IAsyncDisposable
             catch (InvalidOperationException e) { return Results.Json(new { errors = new[] { e.Message } }, statusCode: 400); }
         });
 
+        app.MapGet("/api/hotspot", async (CancellationToken ct) =>
+        {
+            if (_server?.Hotspot is { } hotspot) await hotspot.RefreshAsync(ct);
+            return Results.Json(HotspotState(), ConfigStore.Json);
+        });
+        app.MapPost("/api/hotspot", async (HotspotRequest r, CancellationToken ct) =>
+        {
+            if (_server?.Hotspot is not { } hotspot) return Results.NotFound();
+            Log.Write($"hotspot switched {(r.On ? "on" : "off")} from the editor");
+            await hotspot.SwitchAsync(r.On, ct);
+            return Results.Json(HotspotState(), ConfigStore.Json);
+        });
+
         app.MapGet("/api/pairing", () => Results.Json(PairingState(), ConfigStore.Json));
         app.MapPost("/api/pairing", (PairingRequest r) =>
         {
@@ -251,6 +277,10 @@ public sealed class EditorServer : IAsyncDisposable
         if (string.IsNullOrEmpty(incoming.ChefToken))
             incoming.ChefToken = string.IsNullOrEmpty(incoming.ChefUrl) ? "" : current.ChefToken;
 
+        // Write-only as well: an empty password keeps the stored one.
+        incoming.Hotspot ??= current.Hotspot;
+        if (string.IsNullOrEmpty(incoming.Hotspot.Password)) incoming.Hotspot.Password = current.Hotspot.Password;
+
         incoming.Plugins ??= [];
         KeepSecrets(incoming, current);
 
@@ -286,6 +316,11 @@ public sealed class EditorServer : IAsyncDisposable
         node.Remove("token"); // the editor never needs to see it
         node.Remove("chefToken");
         node["hasChefToken"] = config.ChefToken.Length > 0;
+        if (node["hotspot"] is JsonObject hotspot)
+        {
+            hotspot.Remove("password");
+            hotspot["hasPassword"] = config.Hotspot.Password.Length > 0;
+        }
         if (node["plugins"] is JsonObject plugins)
             foreach (var (id, plugin) in plugins)
                 if (plugin?["values"] is JsonObject values)
@@ -316,6 +351,7 @@ public sealed class EditorServer : IAsyncDisposable
     }
 
     private sealed record PairingRequest(bool Open);
+    private sealed record HotspotRequest(bool On);
     private sealed record OptionsRequest(string? Plugin, string? Action, string? Field);
     private sealed record UploadRequest(string? Data);
     private sealed record PathRequest(string? Path);

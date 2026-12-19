@@ -177,6 +177,36 @@ Die Kopplung nutzt SRP-6a: Der Code wird nie über das Netz gesendet und lässt 
 authentifizieren sich Handy und PC gegenseitig per Challenge-Response; das Langzeit-Token wird nicht gesendet. Neu koppeln
 (neues Handy, oder das Handy sagt *Neu koppeln*): Editor → **Token neu erzeugen** (trennt das alte Handy) → **Kopplung starten**.
 
+## PC-Hotspot (Windows, optional)
+
+Neu in 1.10.0, noch in keinem Release und noch nicht mit echter Hardware bestätigt.
+
+Der PC kann ein eigenes WLAN für das Handy öffnen. Das Handy spricht dann direkt mit dem PC und bekommt über
+ihn auch Internet. Ohne Hotspot läuft alles wie bisher über das Heimnetz.
+
+**Am PC, einmalig:** Editor öffnen, Abschnitt **Hotspot**: Netzwerkname und Passwort (8–63 Zeichen) eintragen,
+*Hotspot automatisch starten* ankreuzen, speichern. Der Agent startet den Hotspot mit sich, prüft ihn alle
+30 Sekunden und schaltet ihn beim Beenden wieder aus, aber nur, wenn er ihn selbst gestartet hat. Ein schon
+laufender Hotspot bleibt, wie er ist.
+
+**Am Handy, einmalig:** In den WLAN-Einstellungen mit diesem Netz verbinden und *automatisch verbinden*
+aktiviert lassen. Welches gespeicherte Netz Android wählt, entscheidet Android; DeskPanel erzwingt nichts.
+Hängt das Handy im Heim-WLAN, obwohl der Hotspot an ist, weist die App darauf hin; notfalls das Heimnetz auf
+dem Panel-Handy „entfernen“. Die Kopplung gilt in jedem Netz.
+
+Gut zu wissen:
+
+- Nötig ist ein WLAN-Adapter, dessen Treiber den mobilen Hotspot kann (viele USB-Adapter können es nicht).
+  Windows wählt den Adapter; bei zweien den unerwünschten in den Netzwerkeinstellungen deaktivieren.
+- Das Band ist fest auf 2,4 GHz, damit auch Handys ohne 5 GHz verbinden können.
+- Name und Passwort **ersetzen** die unter Windows *Einstellungen → Netzwerk → Mobiler Hotspot* gesetzten.
+- Solange DeskPanel den Hotspot betreibt, ist Windows' *Ausschalten, wenn kein Gerät verbunden ist* aus.
+- Windows stuft den Hotspot als *öffentliches* Netz ein. Das Setup legt Firewall-Regeln für die Ports 8765 und
+  8766 an, die nur für die Hotspot-Adressen (192.168.137.x) gelten. Eine Installation nur für den Benutzer kann
+  das nicht.
+
+Das App-Menü zeigt, wie das Handy verbunden ist (*Hotspot* oder *WLAN*), Editor und Tray-Symbol ebenfalls.
+
 ## Buttons
 
 Editor → leeres Feld anklicken → Beschriftung, Icon, Aktion → **Speichern**. Das Handy aktualisiert sich sofort.
