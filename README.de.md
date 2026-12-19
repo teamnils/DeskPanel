@@ -83,7 +83,9 @@ Dies ist ein Hobbyprojekt für einen PC und ein Handy. Bitte vor dem Verlass dar
 | Handy: Huawei P Smart (FIG-LX1), Android 9, EMUI 9, System WebView 79 | App 1.1 und 1.2 auf dem Gerät bestätigt |
 | Funktionen ab App 1.3 (In-App-Update, Display automatisch an/aus, Spiegel-Touch, Seiten nach Programm, Widgets, Plugin-Befehle) | nur automatische Tests, nicht auf dem Gerät bestätigt |
 | PC-Agent | automatische Tests unter Windows 11; frühere Versionen auf einem PC installiert und benutzt |
-| OBS- und Discord-Plugin | gegen Attrappen getestet, nicht mit den echten Programmen |
+| OBS-Plugin | gegen eine Attrappe getestet, nicht mit dem echten Programm |
+| Discord-Plugin 2.0.0 | Tests decken nur das Verhalten ohne Anwendungs-ID und die Webhook-Nachricht ab |
+| Spotify-Plugin | Datenfluss mit der Windows-Mediensteuerung getestet; das Widget noch nicht auf dem Handy bestätigt |
 | `uninstall-deskpanel.ps1` und die Deinstallation des Setups | unter Windows 11 real ausgeführt (eigener Ordner, Upgrade, Deinstallation) |
 | Deutsche und englische Texte | alle PC- und Handy-Texte stammen aus Übersetzungstabellen, die Unit-Tests prüfen; die PC-App lief in beiden Sprachen und wurde zur Laufzeit umgestellt. Handy-Layout auf Englisch: nur Textlängen verglichen, weder auf einem Bildschirm noch auf dem Handy angesehen |
 | Linux-AppImage | unter WSL (Ubuntu 24.04) gebaut und gestartet: Editor antwortet, Plugins kopiert, Autostart und `--uninstall` funktionieren. Nicht getestet auf einem echten Desktop, mit Wayland, Audio oder Fensteraktionen |
@@ -179,7 +181,7 @@ authentifizieren sich Handy und PC gegenseitig per Challenge-Response; das Langz
 
 ## PC-Hotspot (Windows, optional)
 
-Neu in 1.10.0, noch in keinem Release und noch nicht mit echter Hardware bestätigt.
+Neu in 1.10.0, aus, bis du ihn einschaltest, und noch nicht mit echter Hardware bestätigt.
 
 Der PC kann ein eigenes WLAN für das Handy öffnen. Das Handy spricht dann direkt mit dem PC und bekommt über
 ihn auch Internet. Ohne Hotspot läuft alles wie bisher über das Heimnetz.
@@ -227,9 +229,17 @@ steht in [PLUGINS.md](PLUGINS.md) (englisch).
 | Plugin | Einrichtung |
 |---|---|
 | OBS | OBS: *Tools → WebSocket-Servereinstellungen* → aktivieren, Passwort ins Plugin kopieren (Port 4455) |
-| Discord | In Discord Tastenkürzel für *Stumm umschalten* (`Strg+Umschalt+F9`) und *Taub umschalten* (`Strg+Umschalt+F10`) anlegen; die Plugin-Einstellungen müssen passen. Für Nachrichten die Webhook-URL eines Kanals eintragen. Discord meldet keinen Zustand zurück |
+| Discord | Einmal die eigene Discord-Anwendungs-ID eintragen (siehe unten), dann in Discord auf *Autorisieren* klicken. Für Nachrichten die Webhook-URL eines Kanals eintragen |
+| Spotify | aktivieren; Player-Seite oder Widget hinzufügen. Liest und steuert Spotify über die Windows-Mediensteuerung: kein Konto, kein Schlüssel |
 | Bildschirm spiegeln | aktivieren, Button *Seite / Ordner öffnen → Plugin-Seite: Bildschirm …* anlegen. Touch ist aus, bis du ihn auf der Seite einschaltest |
 | Beispiel | Ausgangspunkt für eigene Plugins |
+
+**Discord-Anwendungs-ID:** Im [Discord-Entwicklerportal](https://discord.com/developers/applications) eine Anwendung
+anlegen, unter *OAuth2* **Public Client** einschalten und die Weiterleitung `http://127.0.0.1` eintragen, dann die
+*Application ID* in die Plugin-Einstellungen kopieren. Discord erlaubt diesen Sprachzugriff dem Besitzer und den
+Testern einer Anwendung, deshalb nutzt jeder seine eigene.
+
+Plugin-Updates ersetzen nie eine neuere installierte Version und löschen keine Dateien in deinen Plugin-Ordnern.
 
 **Optionaler virtueller zweiter Monitor:** den
 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) selbst installieren; die Spiegelung zeigt

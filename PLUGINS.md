@@ -227,6 +227,10 @@ Example: `plugins\beispiel\widget.html` (counter, last greeting, clock, one butt
 
 ## Example
 
+DeskPanel comes with `beispiel`, `obs`, `discord`, `spotify` and `spiegel`. An update of DeskPanel writes one of
+them only if it is missing or its `version` is higher than the installed one, and deletes nothing. Raise
+`version` with every change.
+
 Included as `plugins\beispiel`: one setting, one action with state, a page and a widget with live data.
 With the permissions ticked it also shows `toast`, `vibrate`, `slot` (counter and battery), `look` (check
 mark on its own button), `show` (action *Beispiel-Seite zeigen*) and events. PowerShell skeleton:

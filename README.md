@@ -102,7 +102,7 @@ Plugins can translate their own names and labels, see [PLUGINS.md](PLUGINS.md).
 - Pages that follow the program in front
 - PC load (CPU, GPU, RAM, VRAM, disks)
 - Plugins in any language, with their own pages and widgets: [PLUGINS.md](PLUGINS.md). Included: example,
-  OBS, Discord, screen mirroring with touch
+  OBS, Discord, Spotify, screen mirroring with touch
 - Local network only, no account, no cloud
 - Optional [status server](docs/status-server.md) for weather, calendar and server load
 
@@ -116,7 +116,9 @@ This is a hobby project made for one PC and one phone. Please read this before y
 | Features added in app 1.3 – 1.7 (in-app update, automatic display on/off, mirroring touch, pages following programs, widgets, plugin commands) | automated tests only, not confirmed on the device |
 | Setup and uninstaller 1.9.1 | upgraded over an existing install on Windows 11 and started; the per-user mode (no administrator) is untested |
 | PC agent | automated tests on Windows 11; earlier versions installed and used on one PC |
-| OBS and Discord plugins | tested against stand-ins, not confirmed with the real programs |
+| OBS plugin | tested against a stand-in, not confirmed with the real program |
+| Discord plugin 2.0.0 | only its behaviour without an application ID and its webhook message are covered by tests |
+| Spotify plugin | data flow covered by tests with the Windows media controls; the widget not yet confirmed on the phone |
 | Phone UI layout | browser checks at 640×320 up to 823×411 CSS pixels |
 | `uninstall-deskpanel.ps1` and the setup's uninstaller | run for real on Windows 11 (custom folder, upgrade, uninstall) |
 | Autostart and CPU temperature after a PC reboot | not verified |
@@ -217,7 +219,7 @@ disconnects the old phone) → **Kopplung starten**.
 
 ## PC hotspot (Windows, optional)
 
-New in 1.10.0, not part of a release yet and not yet confirmed on real hardware.
+New in 1.10.0, off until you switch it on, and not yet confirmed on real hardware.
 
 The PC can open its own Wi-Fi for the phone. The phone then talks to the PC directly and gets internet
 through it. Without it everything works over the home network as before.
@@ -265,9 +267,17 @@ them is described in [PLUGINS.md](PLUGINS.md).
 | Plugin | Setup |
 |---|---|
 | OBS | OBS: *Tools → WebSocket Server Settings* → enable, copy the password into the plugin (port 4455) |
-| Discord | In Discord, add key bindings for *toggle mute* (`Ctrl+Shift+F9`) and *toggle deafen* (`Ctrl+Shift+F10`); the plugin settings must match. For messages, enter a channel webhook URL. Discord reports no state back |
+| Discord | Enter your own Discord application ID once (see below), then click *Authorize* in Discord. For messages, enter a channel webhook URL |
+| Spotify | enable; add the player page or the widget. It reads and controls Spotify through the Windows media controls: no account, no key |
 | Bildschirm spiegeln (screen mirroring) | enable, add a button *Seite / Ordner öffnen → Plugin-Seite: Bildschirm …*. Touch is off until you switch it on on the page |
 | Beispiel (example) | starting point for your own |
+
+**Discord application ID:** in the [Discord developer portal](https://discord.com/developers/applications) create
+an application, under *OAuth2* switch on **Public Client** and add the redirect `http://127.0.0.1`, then copy the
+*Application ID* into the plugin settings. Discord allows this voice access to the owner and testers of an
+application, so everybody uses their own.
+
+Plugin updates never replace a newer installed version and never delete files in your plugin folders.
 
 **Optional virtual second monitor:** install the
 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) yourself; mirroring shows it

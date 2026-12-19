@@ -54,14 +54,23 @@ if ($Mode -eq 'admin') {
     icacls $data /grant "${users}:RX" /Q | Out-Null
     icacls $plugins /grant "${users}:(OI)(CI)RX" /Q | Out-Null
 }
-# bundled plugins are replaced on update, your own folders stay
+# bundled plugins
 $bundled = Join-Path $InstallDir 'plugins'
 if (Test-Path $bundled) {
-    # only these are ours; every other folder in the data folder belongs to the user
-    foreach ($folder in Get-ChildItem $bundled -Directory | Where-Object Name -in 'beispiel', 'discord', 'obs', 'spiegel') {
+    # a plugin is only written if it is missing or the bundled one is newer; nothing is deleted, so your own
+    # folders, extra files and a newer installed version stay
+    function Get-PluginVersion($folder) {
+        try { [version](Get-Content -LiteralPath (Join-Path $folder 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { $null }
+    }
+    foreach ($folder in Get-ChildItem $bundled -Directory) {
         $target = Join-Path $plugins $folder.Name
-        if (Test-Path $target) { Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue }
-        Copy-Item $folder.FullName $target -Recurse -ErrorAction SilentlyContinue
+        if (Test-Path (Join-Path $target 'plugin.json')) {
+            $have = Get-PluginVersion $target
+            $offered = Get-PluginVersion $folder.FullName
+            if (-not $have -or -not $offered -or $offered -le $have) { continue }
+        }
+        New-Item -ItemType Directory -Force $target | Out-Null
+        Copy-Item (Join-Path $folder.FullName '*') $target -Recurse -Force -ErrorAction SilentlyContinue
         if ($Mode -eq 'admin') { icacls $target /grant "*S-1-5-32-545:(OI)(CI)RX" /T /Q | Out-Null }
     }
 }

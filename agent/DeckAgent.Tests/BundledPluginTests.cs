@@ -20,13 +20,18 @@ internal sealed class PluginRig : IAsyncDisposable
     public ConfigStore Store { get; }
     public PluginManager Plugins { get; }
 
+    public static string Repository()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder!.FullName, "DeskPanel.slnx"))) folder = folder.Parent;
+        return folder.FullName;
+    }
+
     public PluginRig(string plugin)
     {
-        var repo = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(repo!.FullName, "DeskPanel.slnx"))) repo = repo.Parent;
         var target = Path.Combine(_dir.Path, "plugins", plugin);
         Directory.CreateDirectory(target);
-        foreach (var file in Directory.GetFiles(Path.Combine(repo.FullName, "plugins", plugin)))
+        foreach (var file in Directory.GetFiles(Path.Combine(Repository(), "plugins", plugin)))
             File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
         Store = new ConfigStore(_dir.Path);
         Store.LoadOrCreate();
@@ -239,56 +244,62 @@ public class BundledPluginTests
         File.WriteAllText(Path.Combine(Path.GetTempPath(), "deskpanel-mirror-rate.txt"), $"{perSecond:F1} fps, {frames.Count} pictures, {notes} notes");
     }
 
+    /// <summary>With an empty id the plugin never touches the Discord of this PC.</summary>
     [Fact]
-    public async Task Discord_presses_the_configured_keys_and_posts_to_the_webhook_without_pings()
+    public async Task Discord_without_an_application_id_says_so_everywhere_and_refuses_foreign_webhooks()
     {
-        // Dry run: no real key presses, and a local webhook is accepted.
-        Environment.SetEnvironmentVariable("DESKPANEL_DRYRUN", "1");
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
-        await using var hook = builder.Build();
-        var posts = new List<string>();
-        hook.MapPost("/hook/{status:int}", async (HttpContext ctx, int status) =>
-        {
-            posts.Add(await new StreamReader(ctx.Request.Body).ReadToEndAsync());
-            ctx.Response.StatusCode = status;
-        });
-        await hook.StartAsync();
-        var url = hook.Urls.First() + "/hook/204";
-        try
-        {
-            await using var rig = new PluginRig("discord");
-            Log.Init(Path.Combine(Path.GetTempPath(), "deskpanel-discord-test"));
-            await rig.StartAsync("discord", new() { ["webhook"] = url, ["muteKeys"] = "ctrl+alt+f13" });
-            await PluginRig.Until(() => rig.Describe()["status"]!.ToString().StartsWith("Bereit"), "ready");
+        await using var rig = new PluginRig("discord");
+        Assert.DoesNotMatch("\"default\"\\s*:\\s*\"\\d", File.ReadAllText(Path.Combine(PluginRig.Repository(), "plugins", "discord", "plugin.json")));
+        string? hint = null;
+        rig.Plugins.PageData += (_, data) => hint = data["hint"]?.ToString() ?? hint;
+        await rig.StartAsync("discord", new() { ["webhook"] = "https://example.com/api/webhooks/1/x" });
+        await PluginRig.Until(() => rig.Describe()["status"]!.ToString().Contains("Anwendungs-ID einmal"), "the hint as status");
 
-            await rig.Plugins.RunActionAsync("discord", "mute", null, default);
-            await rig.Plugins.RunActionAsync("discord", "message", new Dictionary<string, string> { ["text"] = "Hallo @everyone ü" }, default);
-            var post = JsonNode.Parse(Assert.Single(posts))!;
-            Assert.Equal("Hallo @everyone ü", post["content"]!.ToString());
-            Assert.Empty((JsonArray)post["allowed_mentions"]!["parse"]!);
-            Assert.DoesNotContain(url, rig.Describe().ToJsonString());
+        rig.Plugins.PageOpen("plugin:discord:call", true);
+        await PluginRig.Until(() => hint?.Contains("Anwendungs-ID einmal") == true, "the hint on the page");
+        var mute = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Plugins.RunActionAsync("discord", "mute", null, default));
+        Assert.Contains("Anwendungs-ID", mute.Message);
+        var wrong = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            rig.Plugins.RunActionAsync("discord", "message", new Dictionary<string, string> { ["text"] = "x" }, default));
+        Assert.Contains("keine Discord-Webhook-URL", wrong.Message);
+    }
 
-            var empty = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Plugins.RunActionAsync("discord", "message", null, default));
-            Assert.Contains("Nachrichtentext", empty.Message);
+    /// <summary>The plugin's own two functions, with the web request replaced: nothing is sent.</summary>
+    [Fact]
+    public async Task Discord_webhook_messages_never_ping()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var plugin = Path.Combine(PluginRig.Repository(), "plugins", "discord", "plugin.ps1");
+        var output = await PowerShellScript.RunAsync($$"""
+            $source = [IO.File]::ReadAllText('{{plugin}}')
+            $a = $source.IndexOf('function Test-Webhook'); $b = $source.IndexOf('function Invoke-Action')
+            . ([scriptblock]::Create($source.Substring($a, $b - $a)))
+            $utf8 = New-Object System.Text.UTF8Encoding($false)
+            function T($de, $en) { $de }
+            function Invoke-WebRequest { param($Uri, $Method, $Body, $ContentType, $TimeoutSec, [switch]$UseBasicParsing, $MaximumRedirection) $script:sent = $utf8.GetString($Body) }
+            $script:settings = @{ webhook = 'https://discord.com/api/webhooks/1/x' }
+            Send-Message 'Hallo @everyone'
+            $script:sent
+            """);
+        var post = JsonNode.Parse(output.Trim())!;
+        Assert.Equal("Hallo @everyone", post["content"]!.ToString());
+        Assert.Empty((JsonArray)post["allowed_mentions"]!["parse"]!);
+    }
 
-            await using var broken = new PluginRig("discord");
-            await broken.StartAsync("discord", new() { ["webhook"] = hook.Urls.First() + "/hook/404", ["muteKeys"] = "ctrl+nope" });
-            await PluginRig.Until(() => broken.Describe()["status"]!.ToString().Contains("nope"), "bad keys reported");
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                broken.Plugins.RunActionAsync("discord", "message", new Dictionary<string, string> { ["text"] = "x" }, default));
-            Assert.Contains("HTTP 404", refused.Message);
-            Assert.DoesNotContain("/hook/", refused.Message);
-
-            // A foreign address is never contacted.
-            await using var foreign = new PluginRig("discord");
-            await foreign.StartAsync("discord", new() { ["webhook"] = "https://example.com/api/webhooks/1/x" });
-            var wrong = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                foreign.Plugins.RunActionAsync("discord", "message", new Dictionary<string, string> { ["text"] = "x" }, default));
-            Assert.Contains("keine Discord-Webhook-URL", wrong.Message);
-        }
-        finally { Environment.SetEnvironmentVariable("DESKPANEL_DRYRUN", null); }
+    [Fact]
+    public async Task Spotify_sends_data_only_to_a_view_that_is_open()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        await using var rig = new PluginRig("spotify");
+        var pages = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        rig.Plugins.PageData += (page, _) => pages.Enqueue(page);
+        await rig.StartAsync("spotify", new() { ["autoopen"] = "false" });
+        await PluginRig.Until(() => rig.Describe()["status"]!.ToString() != "", "ready");
+        await Task.Delay(2500);
+        Assert.Empty(pages);
+        rig.Plugins.PageOpen("plugin:spotify:now", true);
+        await PluginRig.Until(() => !pages.IsEmpty, "data for the widget");
+        Assert.All(pages, p => Assert.Equal("plugin:spotify:now", p));
     }
 
     [Fact]

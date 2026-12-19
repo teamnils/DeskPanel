@@ -38,7 +38,7 @@ internal static class Program
             var config = store.LoadOrCreate();
             var loopback = args.Contains("--loopback");
             var pluginsDir = PlatformPaths.PluginsDir(dataDir);
-            CopyBundledPlugins(pluginsDir);
+            BundledPlugins.Install(Path.Combine(AppContext.BaseDirectory, "plugins"), pluginsDir);
             Log.Write($"agent starting on Linux, session={Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "unknown"}");
 
             var executor = new ActionExecutor(new LinuxActions());
@@ -115,28 +115,6 @@ internal static class Program
         if (Directory.Exists(dataDir)) Directory.Delete(dataDir, true);
         Console.WriteLine(T("Autostart und Konfiguration entfernt.", "Autostart and configuration removed."));
         return 0;
-    }
-
-    /// <summary>Bundled plugins are replaced on update, your own folders stay.</summary>
-    private static void CopyBundledPlugins(string target)
-    {
-        var bundled = Path.Combine(AppContext.BaseDirectory, "plugins");
-        if (!Directory.Exists(bundled)) return;
-        Directory.CreateDirectory(target);
-        // Only these are ours; every other folder in the data folder belongs to the user.
-        foreach (var folder in Directory.GetDirectories(bundled).Where(f => Path.GetFileName(f) is "beispiel" or "discord" or "obs" or "spiegel"))
-        {
-            var dest = Path.Combine(target, Path.GetFileName(folder));
-            if (Directory.Exists(dest)) Directory.Delete(dest, true);
-            CopyDirectory(folder, dest);
-        }
-    }
-
-    private static void CopyDirectory(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
-        foreach (var dir in Directory.GetDirectories(from)) CopyDirectory(dir, Path.Combine(to, Path.GetFileName(dir)));
     }
 
     private static string? Option(string[] args, string name)

@@ -2,18 +2,24 @@
   "schema": 1,
   "id": "discord",
   "name": "Discord",
-  "version": "1.0.0",
-  "icon": "message-circle",
+  "version": "2.0.0",
+  "icon": "headphones",
   "run": { "file": "plugin.ps1" },
   "settings": [
-    { "key": "muteKeys", "type": "text", "label": { "de": "Tasten für Stumm (wie in Discord eingestellt)", "en": "Keys for mute (as set in Discord)" }, "default": "ctrl+shift+f9" },
-    { "key": "deafenKeys", "type": "text", "label": { "de": "Tasten für Taub (wie in Discord eingestellt)", "en": "Keys for deafen (as set in Discord)" }, "default": "ctrl+shift+f10" },
-    { "key": "webhook", "type": "secret", "label": { "de": "Webhook-URL (für Nachrichten)", "en": "Webhook URL (for messages)" } }
+    { "key": "clientid", "type": "text", "label": { "de": "Discord Anwendungs-ID (einmal eintragen, siehe README)", "en": "Discord application ID (enter once, see README)" }, "default": "" },
+    { "key": "autoopen", "type": "bool", "label": { "de": "Call-Seite beim Beitreten zeigen (Berechtigung: Seiten)", "en": "Show call page when joining (permission: pages)" }, "default": true },
+    { "key": "webhook", "type": "secret", "label": { "de": "Webhook-URL (für Aktion Nachricht senden)", "en": "Webhook URL (for the send message action)" } }
   ],
   "actions": [
-    { "id": "mute", "name": { "de": "Stumm an/aus", "en": "Mute on/off" }, "icon": "mic-off" },
-    { "id": "deafen", "name": { "de": "Taub an/aus", "en": "Deafen on/off" }, "icon": "headphone-off" },
+    { "id": "mute", "name": { "de": "Stumm an/aus", "en": "Mute on/off" }, "icon": "mic-off", "state": true },
+    { "id": "deafen", "name": { "de": "Taub an/aus", "en": "Deafen on/off" }, "icon": "headphone-off", "state": true },
+    { "id": "video", "name": { "de": "Kamera an/aus", "en": "Camera on/off" }, "icon": "video", "state": true },
+    { "id": "screen", "name": { "de": "Bildschirm teilen", "en": "Share screen" }, "icon": "screen-share", "state": true },
+    { "id": "leave", "name": { "de": "Auflegen", "en": "Leave call" }, "icon": "phone-off" },
     { "id": "message", "name": { "de": "Nachricht senden", "en": "Send message" }, "icon": "send",
       "fields": [ { "key": "text", "type": "text", "label": { "de": "Nachricht", "en": "Message" } } ] }
+  ],
+  "pages": [
+    { "id": "call", "name": "Discord-Call", "file": "page.html", "actions": [ "mute", "deafen", "video", "screen", "leave" ] }
   ]
 }
