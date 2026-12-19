@@ -47,7 +47,7 @@ Get-FileHash .\DeskPanel-Setup-1.10.0.exe -Algorithm SHA256
 | `DeskPanel-1.9.3-x86_64.AppImage` (Linux, from release v1.9.3; 1.10.0 follows later) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
 | `DeskPanel-1.10.0.apk` (Android app, English and German) | `05200735e3ef1d6c9362cc7d6adaf046398a13478df86c5ca7465f3191f30142` |
 
-All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download it next to the AppImage and run
+All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download the one from release v1.9.3 next to the AppImage and run
 `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 ### Linux
