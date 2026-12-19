@@ -181,8 +181,9 @@
 
   function percentText(value) { return isNumber(value) ? round(value) + ' %' : '–'; }
 
-  function row(name, percent, text, warn) {
+  function row(name, percent, text, warn, reason) {
     var node = el('div', 'row' + (warn ? ' warn' : ''));
+    if (reason) node.addEventListener('click', function () { toast(name + ': ' + reason); });
     node.appendChild(el('span', 'name', name));
     var meter = el('span', isNumber(percent) ? 'meter' : '');
     if (isNumber(percent)) {
@@ -195,13 +196,13 @@
     return node;
   }
 
-  function loadRow(name, load, temp) {
+  function loadRow(name, load, temp, reason) {
     var text = percentText(load) + (isNumber(temp) ? ' · ' + round(temp) + '°' : '');
-    return row(name, load, text, (isNumber(load) && load >= 95) || (isNumber(temp) && temp >= 85));
+    return row(name, load, text, (isNumber(load) && load >= 95) || (isNumber(temp) && temp >= 85), reason);
   }
 
-  function fillRow(name, percent) {
-    return row(name, percent, percentText(percent), isNumber(percent) && percent >= 90);
+  function fillRow(name, percent, reason) {
+    return row(name, percent, percentText(percent), isNumber(percent) && percent >= 90, reason);
   }
 
   function serverRows(rows) {
@@ -226,7 +227,39 @@
     if (configured === $('tabs').hidden) state.tab = configured ? 'server' : 'pc';
     $('weather').hidden = $('events').hidden = $('tabs').hidden = !configured;
     $('status').classList.toggle('no-server', !configured);
+    // The tab may just have changed: the PC only sends its values while they are asked for.
+    post({ type: 'statsWanted', on: state.tab === 'pc' });
     renderLoad();
+  }
+
+  /* Why a PC value is missing; the agent sends a short code per row. */
+  var STATS_FORMAT = 2;
+  var REASONS = {
+    noAdmin: 'Agent läuft ohne Administratorrechte',
+    noDriver: 'Sensortreiber PawnIO fehlt am PC',
+    noSensor: 'Sensor nicht verfügbar',
+    noGpu: 'Keine unterstützte Grafikkarte',
+    noDisk: 'Kein Laufwerk dieser Art',
+    unsupported: 'Auf diesem System nicht unterstützt',
+    wait: 'Sensor antwortet noch nicht',
+    error: 'Sensorfehler, siehe Diagnose am PC'
+  };
+
+  function outdated() { return Boolean(state.stats) && state.stats.format !== STATS_FORMAT; }
+
+  function reasonFor(key) {
+    var s = state.stats;
+    if (!s) return t('Noch keine Werte vom PC');
+    if (!s.format) return t('PC-Agent ist veraltet, bitte am PC aktualisieren');
+    if (s.format > STATS_FORMAT) return t('Diese App ist veraltet, bitte aktualisieren');
+    var code = (s.why || {})[key];
+    return code ? t(REASONS[code] || 'Sensor nicht verfügbar') : '';
+  }
+
+  function joined(first, second) {
+    var a = reasonFor(first), b = reasonFor(second);
+    if (!b || a === b) return a;
+    return a ? a + ' · ' + t('Temperatur') + ': ' + b : t('Temperatur') + ': ' + b;
   }
 
   function pcRows(rows) {
@@ -234,15 +267,15 @@
     var cpu = s.cpu || {};
     var gpu = s.gpu || {};
     var ram = s.ram || {};
-    rows.appendChild(loadRow('CPU', cpu.load, cpu.temp));
-    rows.appendChild(loadRow('GPU', gpu.load, gpu.temp));
-    rows.appendChild(fillRow('RAM', share(ram.usedGb, ram.totalGb)));
+    rows.appendChild(loadRow('CPU', cpu.load, cpu.temp, state.link.pc === 'online' ? joined('cpu', 'cpuTemp') : ''));
+    rows.appendChild(loadRow('GPU', gpu.load, gpu.temp, state.link.pc === 'online' ? joined('gpu', 'gpuTemp') : ''));
+    rows.appendChild(fillRow('RAM', share(ram.usedGb, ram.totalGb), state.link.pc === 'online' ? reasonFor('ram') : ''));
     // Offline there is nothing to show anyway, and the note needs the line.
-    if (state.link.pc === 'online') rows.appendChild(fillRow('VRAM', share(gpu.vramUsedMb, gpu.vramTotalMb)));
+    if (state.link.pc === 'online' && !outdated()) rows.appendChild(fillRow('VRAM', share(gpu.vramUsedMb, gpu.vramTotalMb), reasonFor('vram')));
     var ssd = s.ssd || {};
     var hdd = s.hdd || {};
-    rows.appendChild(fillRow('SSD', share(ssd.usedGb, ssd.totalGb)));
-    rows.appendChild(fillRow('HDD', share(hdd.usedGb, hdd.totalGb)));
+    rows.appendChild(fillRow('SSD', share(ssd.usedGb, ssd.totalGb), state.link.pc === 'online' ? reasonFor('ssd') : ''));
+    rows.appendChild(fillRow('HDD', share(hdd.usedGb, hdd.totalGb), state.link.pc === 'online' ? reasonFor('hdd') : ''));
   }
 
   function renderLoad() {
@@ -274,6 +307,10 @@
         note.className = 'warn';
         note.textContent = t('Ausgefallen: {0}', down.join(', '));
       }
+    } else if (outdated()) {
+      // Visible without a tap: one side needs an update.
+      note.className = 'warn';
+      note.textContent = state.stats.format > STATS_FORMAT ? t('App aktualisieren') : t('PC-Agent aktualisieren');
     }
     // The PC tab has one row more and uses the note's line for it.
     note.hidden = !server && !note.textContent;

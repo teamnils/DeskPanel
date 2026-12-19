@@ -489,7 +489,8 @@ public sealed class DeckServer : IAsyncDisposable
                     _plugins?.RunPageInput(shown, kind, px.GetDouble(), py.GetDouble(), (int)(Num(m, "dy") ?? 0));
                 break;
             case "device" when m.TryGetProperty("admin", out var admin) && admin.ValueKind is JsonValueKind.True or JsonValueKind.False:
-                Log.Write($"phone device admin: {(admin.GetBoolean() ? "yes" : "no")}, app version {Num(m, "version") ?? 0}");
+                _appVersion = (long)(Num(m, "version") ?? 0);
+                Log.Write($"phone device admin: {(admin.GetBoolean() ? "yes" : "no")}, app version {_appVersion}");
                 break;
             case "widgetHtml" when Str(m, "widget") is { } wanted:
                 _ = client.SendAsync(new { type = "widget", widget = wanted, html = _plugins?.PageHtml(wanted) });
@@ -644,9 +645,46 @@ public sealed class DeckServer : IAsyncDisposable
             .ToDictionary(b => b.Id, b =>
             {
                 var device = b.Action.Device ?? "";
-                if (!cache.TryGetValue(device, out var muted)) cache[device] = muted = _micMuted(device);
+                if (!cache.TryGetValue(device, out var muted)) cache[device] = muted = MicMuted(device);
                 return muted;
             });
+    }
+
+    private bool _micFailed;
+
+    // A broken audio driver or a missing microphone must not stop anything else, above all not the PC values.
+    private bool? MicMuted(string device)
+    {
+        try { return _micMuted(device); }
+        catch (Exception e)
+        {
+            if (!_micFailed) Log.Write($"reading the microphone failed: {e.GetType().Name}: {e.Message}");
+            _micFailed = true;
+            return null;
+        }
+    }
+
+    private readonly Lock _statsLock = new();
+    private long _appVersion;
+
+    private PcStats? ReadStats()
+    {
+        lock (_statsLock) return _stats?.Read();
+    }
+
+    /// <summary>Text for a bug report. No names, paths or addresses in it.</summary>
+    public string DiagnosticsText()
+    {
+        PcStats? stats;
+        IReadOnlyList<SensorState> states;
+#if WINDOWS
+        // Without a phone on the PC tab nothing has been read yet.
+        lock (_statsLock) stats = (_stats as LhmStatsSource)?.ReadSettled(TimeSpan.FromSeconds(8)) ?? _stats?.Read();
+#else
+        stats = ReadStats();
+#endif
+        lock (_statsLock) states = _stats?.States ?? [];
+        return Diagnostics.Text(stats, states, Interlocked.Read(ref _appVersion));
     }
 
     private static string Fingerprint(Dictionary<string, bool?> states) =>
@@ -686,7 +724,7 @@ public sealed class DeckServer : IAsyncDisposable
                 var wanting = watching.Where(c => c.WantsStats).ToList();
                 if (_stats is not null && wanting.Count > 0)
                 {
-                    var stats = _stats.Read();
+                    var stats = ReadStats()!;
                     foreach (var c in wanting) _ = c.SendAsync(stats, "stats");
                 }
                 statsFailed = false;

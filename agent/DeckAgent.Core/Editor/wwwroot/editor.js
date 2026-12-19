@@ -912,6 +912,14 @@ $('pair').addEventListener('click', () => attempt(async () => {
   showPairing(await api('/api/pairing', 'POST', { open: !pairingOpen }));
 }));
 
+$('diagnose').addEventListener('click', () => attempt(async () => {
+  $('diagnostics').textContent = (await api('/api/diagnostics')).text;
+  $('diagnostics').hidden = $('diagnose-copy').hidden = false;
+}));
+$('diagnose-copy').addEventListener('click', () => attempt(async () => {
+  await navigator.clipboard.writeText($('diagnostics').textContent);
+  $('diagnose-copy').textContent = t('Kopiert');
+}));
 $('save').addEventListener('click', save);
 $('reload').addEventListener('click', load);
 $('plugins-open').addEventListener('click', () => attempt(async () => {

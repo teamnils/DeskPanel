@@ -1,4 +1,8 @@
 {
+ "Diagnose": "Diagnostics",
+ "Diagnose anzeigen": "Show diagnostics",
+ "Diagnose kopieren": "Copy diagnostics",
+ "Kopiert": "Copied",
  " (Start)": " (start)",
  "\"icon\": „{0}“ ist kein Lucide-Name.": "\"icon\": “{0}” is not a Lucide name.",
  "\"id\" ({0}) muss wie der Ordner heißen.": "\"id\" ({0}) must match the folder name.",

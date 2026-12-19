@@ -132,11 +132,13 @@
   document.querySelector('#overlay .admin').click();
   check('display automatic asks Android for device admin', posted('requestAdmin').length === 1 && $('overlay').hidden);
   receive({ type: 'settings', agentHost: '', agentPort: 8765, chefUrl: '', hasAgentToken: true, hasChefToken: true, adminActive: true });
+  check('without a status server the PC is asked for its values', posted('statsWanted').length > 0 && posted('statsWanted').pop().on === true, JSON.stringify(posted('statsWanted')));
   fiveTaps(); type('1234'); choice(1).click();
   check('once allowed, the button is gone', document.querySelector('#overlay .admin') === null);
   receive({ type: 'home' });
   check('without a status server only the clock and the PC values show', $('tabs').hidden && $('weather').hidden && $('events').hidden && $('rows').textContent.indexOf('GPU') >= 0 && $('rows').textContent.indexOf('Dienste') < 0, $('rows').textContent);
   receive({ type: 'settings', agentHost: '', agentPort: 8765, chefUrl: 'https://server.example/panel.json', hasAgentToken: true, hasChefToken: true, adminActive: true });
+  check('back on the server card, no PC values are asked for', posted('statsWanted').pop().on === false);
   check('with a status server they are back', !$('tabs').hidden && !$('weather').hidden && !$('events').hidden && $('rows').textContent.indexOf('Dienste') >= 0);
 
   // widgets: one sandbox over its cells, buttons below stay buttons

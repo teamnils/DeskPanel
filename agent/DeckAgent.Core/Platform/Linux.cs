@@ -277,7 +277,9 @@ public sealed class LinuxStatsSource : IStatsSource
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
-        return new PcStats(new CpuStats(load, null, null), null, ram, disk);
+        var stats = new PcStats(new CpuStats(load, null, null), null, ram, disk);
+        var why = PcStats.Reasons(stats, "wait", "unsupported", "unsupported", null, null);
+        return stats with { Why = why };
     }
 
     public void Dispose() { }

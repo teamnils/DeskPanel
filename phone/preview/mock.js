@@ -56,6 +56,7 @@
     var wave = function (base, amount) { return base + amount * Math.sin(tickCount / 3 + base); };
     send({
       type: 'stats',
+      format: 2,
       cpu: { load: wave(14, 6), temp: wave(52, 3), clock: 4800 },
       gpu: { name: 'Example GPU 9999', load: wave(7, 4), temp: wave(41, 2), vramUsedMb: 2150, vramTotalMb: 12282, power: 38 },
       ram: { usedGb: 14.2, totalGb: 31.1 },

@@ -34,7 +34,7 @@ public sealed class ServerTests : IAsyncLifetime
     {
         _store = new ConfigStore(_dir.Path);
         _store.LoadOrCreate();
-        _server = new DeckServer(_store, new ActionExecutor(_system), _stats, _ => false,
+        _server = new DeckServer(_store, new ActionExecutor(_system), _stats, device => device == "broken" ? throw new InvalidOperationException("no audio") : false,
             new ServerOptions { LoopbackOnly = true, Port = 0, AuthTimeout = TimeSpan.FromSeconds(1) });
         await _server.StartAsync();
     }
@@ -144,6 +144,20 @@ public sealed class ServerTests : IAsyncLifetime
         await client.SendAsync(new { type = "press", id = new string('x', 10_000), seq = 1 }, Ct);
         while (await client.ReceiveAsync(Ct) is not null) { }
         Assert.Empty(_system.Calls);
+    }
+
+    [Fact]
+    public async Task A_broken_microphone_does_not_hold_back_the_pc_values()
+    {
+        var next = ConfigStore.Clone(_store.Current);
+        next.Pages[0].Buttons[0].Action = new() { Type = ActionTypes.Mic, Device = "broken" };
+        _store.Save(next);
+        using var client = await LoginAsync();
+        await client.SendAsync(new { type = "screen", on = true }, Ct);
+        var stats = (await client.WaitForAsync("stats", Ct)).ToString()!;
+        // Old and new apps read these names.
+        Assert.Contains("\"format\":2", stats);
+        Assert.Contains("\"cpu\"", stats);
     }
 
     [Fact]

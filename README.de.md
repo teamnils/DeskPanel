@@ -211,6 +211,8 @@ Das App-Menü zeigt, wie das Handy verbunden ist (*Hotspot* oder *WLAN*), Editor
 
 ## Buttons
 
+Zeigt ein PC-Wert einen Strich, nennt ein Tipp auf die Zeile den Grund. Im Editor gibt es **Diagnose → Diagnose kopieren** (Versionen, Sensorzustände, nichts Persönliches) für eine Fehlermeldung.
+
 Editor → leeres Feld anklicken → Beschriftung, Icon, Aktion → **Speichern**. Das Handy aktualisiert sich sofort.
 
 - **Mikrofon stumm:** das Gerät wählen. Chatprogramme nutzen oft das Windows-*Kommunikationsgerät*.

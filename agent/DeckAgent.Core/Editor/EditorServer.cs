@@ -191,6 +191,7 @@ public sealed class EditorServer : IAsyncDisposable
             return Results.Json(new { setting = Lang.Setting, language = Lang.Current, table = Lang.EnglishTable });
         });
 
+        app.MapGet("/api/diagnostics", () => Results.Json(new { text = _server?.DiagnosticsText() ?? "" }));
         app.MapGet("/api/mics", () => Results.Json(Microphones().Select(m => new { id = m.Id, name = m.Name }), ConfigStore.Json));
         app.MapGet("/api/plugins", () => Results.Json(PluginList(), ConfigStore.Json));
         app.MapPost("/api/plugins/reload", async () =>

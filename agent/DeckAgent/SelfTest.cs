@@ -15,9 +15,7 @@ internal static class SelfTest
         Try(report, "sensors", () =>
         {
             using var source = new LhmStatsSource();
-            source.Read();
-            Thread.Sleep(1200); // load sensors need two samples
-            var stats = source.Read();
+            var stats = source.ReadSettled(TimeSpan.FromSeconds(10));
             report["sensorDump"] = source.Dump();
             return stats;
         });

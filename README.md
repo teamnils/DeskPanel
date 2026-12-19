@@ -248,6 +248,8 @@ The app menu shows how the phone is connected (*Hotspot* or *WLAN*), the editor 
 
 ## Buttons
 
+If a PC value shows a dash, tap its row for the reason. The editor has **Diagnostics → Copy diagnostics** (versions, sensor states, no personal data) for a bug report.
+
 Editor → click an empty cell → label, icon, action → **Speichern**. The phone updates at once.
 
 - **Mikrofon stumm** (mute microphone): choose the device. Chat programs often use the Windows default
