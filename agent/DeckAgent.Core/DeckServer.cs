@@ -78,10 +78,32 @@ public sealed class DeckServer : IAsyncDisposable
     /// <summary>A phone connected or left.</summary>
     public event Action? PathsChanged;
 
-    /// <returns>"hotspot" and/or "wlan" for the connected phones.</returns>
+    /// <returns>"usb", "hotspot" and/or "wlan" for the connected phones.</returns>
     public IReadOnlyList<string> PhonePaths => _clients.Keys.Select(c => c.Path).Distinct().Order().ToList();
 
     private object PathMessage(Client client) => new { type = "path", path = client.Path, hotspot = _hotspot?.Status.Running == true };
+
+    private UsbBridge? _usb;
+    public UsbBridge? Usb
+    {
+        get => _usb;
+        set
+        {
+            _usb = value;
+            if (value is null) return;
+            value.Changed += () =>
+            {
+                // Phones on another way are told once, so that they can change over to the cable.
+                if (value.State == "ready")
+                    foreach (var c in _clients.Keys.Where(c => c.Path != "usb")) _ = c.SendAsync(new { type = "usb" });
+                PathsChanged?.Invoke();
+            };
+        }
+    }
+
+    // Over adb reverse the phone arrives from this PC itself.
+    private string PathOf(IPAddress? phone) => phone is not null && IPAddress.IsLoopback(phone) && _usb?.State == "ready"
+        ? "usb" : HotspotService.PathOf(phone, _options.HotspotAddress());
 
     private PluginManager? _plugins;
     public PluginManager? Plugins
@@ -208,7 +230,7 @@ public sealed class DeckServer : IAsyncDisposable
         {
             using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, _stop.Token);
-            var client = new Client(socket) { Path = HotspotService.PathOf(ctx.Connection.RemoteIpAddress, _options.HotspotAddress()) };
+            var client = new Client(socket) { Path = PathOf(ctx.Connection.RemoteIpAddress) };
             var result = await AuthenticateAsync(client, key, linked.Token);
             if (result == Login.Aborted)
             {
@@ -673,16 +695,24 @@ public sealed class DeckServer : IAsyncDisposable
     }
 
     /// <summary>Text for a bug report. No names, paths or addresses in it.</summary>
-    public string DiagnosticsText()
+    private PcStats? ReadForDiagnosis()
     {
         PcStats? stats;
-        IReadOnlyList<SensorState> states;
 #if WINDOWS
         // Without a phone on the PC tab nothing has been read yet.
         lock (_statsLock) stats = (_stats as LhmStatsSource)?.ReadSettled(TimeSpan.FromSeconds(8)) ?? _stats?.Read();
 #else
         stats = ReadStats();
 #endif
+        return stats;
+    }
+
+    public IReadOnlyList<SensorRow> SensorReport() => Diagnostics.Sensors(ReadForDiagnosis());
+
+    public string DiagnosticsText()
+    {
+        var stats = ReadForDiagnosis();
+        IReadOnlyList<SensorState> states;
         lock (_statsLock) states = _stats?.States ?? [];
         return Diagnostics.Text(stats, states, Interlocked.Read(ref _appVersion));
     }

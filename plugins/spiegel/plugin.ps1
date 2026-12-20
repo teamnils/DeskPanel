@@ -281,6 +281,21 @@ function Invoke-Input($m) {
     }
 }
 
+# Said at every start, which is also after every change of the settings: what will be shown.
+function Send-SourceStatus {
+    if ($script:wanted) {
+        $found = Get-Windows | Where-Object { $_.MainWindowTitle.IndexOf($script:wanted, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1
+        if (-not $found) {
+            Send @{ type = 'status'; ok = $false; message = (T "Kein Fenster mit ""$($script:wanted)"" im Titel offen." "No open window with ""$($script:wanted)"" in its title.") }
+            return
+        }
+        $message = T 'Das Fenster wird gezeigt.' 'The window will be shown.'
+    }
+    elseif ($script:preferred -ne 'primary' -and (Get-Screen 'virtual')) { $message = T 'Der virtuelle Bildschirm wird gezeigt.' 'The virtual display will be shown.' }
+    else { $message = T 'Der Hauptbildschirm wird gezeigt (kein virtueller Bildschirm in Benutzung).' 'The main display will be shown (no virtual display in use).' }
+    Send @{ type = 'status'; ok = $true; message = $message }
+}
+
 function Invoke-Message($m) {
     switch ($m.type) {
         'init' {
@@ -290,6 +305,7 @@ function Invoke-Message($m) {
             if ($m.settings.fps) { $fps = [Math]::Max(1, [Math]::Min(15, [int]$m.settings.fps)) }
             $script:interval = [int](1000 / $fps)
             Send @{ type = 'ready' }
+            Send-SourceStatus
         }
         'page' {
             Set-Touch $false   # off on every open and every leave

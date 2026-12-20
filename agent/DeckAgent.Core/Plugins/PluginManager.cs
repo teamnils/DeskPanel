@@ -165,6 +165,16 @@ public sealed class PluginManager : IAsyncDisposable
     }
 
     /// <summary>Choices for a dynamic select field, e.g. the OBS scenes.</summary>
+    /// <summary>"Test connection" of a setup page: waits for the running plugin to say how it is doing.</summary>
+    public async Task<(bool Ok, string Message)> TestAsync(string plugin, CancellationToken ct, TimeSpan? patience = null)
+    {
+        if (Running(plugin) is not { } instance) return (false, Lang.T("Plugin ist nicht aktiv."));
+        var limit = DateTime.UtcNow + (patience ?? TimeSpan.FromSeconds(8));
+        // Some plugins never say anything when all is well: then "ready" alone has to do.
+        while (DateTime.UtcNow < limit && (instance.Restarting || !instance.Reported)) await Task.Delay(200, ct);
+        return (!instance.Restarting && instance.Ready && instance.StatusOk, instance.Status);
+    }
+
     public async Task<List<OptionSpec>> OptionsAsync(string plugin, string action, string field, CancellationToken ct)
     {
         if (Running(plugin) is not { } instance) throw new InvalidOperationException(Lang.T("Plugin ist nicht aktiv."));
@@ -296,6 +306,7 @@ public sealed class PluginManager : IAsyncDisposable
             status = p.Status,
             statusOk = p.StatusOk,
             settings,
+            setup = p.Manifest?.Setup,
             // Secrets are write-only: the editor learns only whether one is stored.
             values = settings.Where(f => f.Type != "secret")
                 .ToDictionary(f => f.Key, f => saved?.Values.GetValueOrDefault(f.Key) ?? Default(f)),
@@ -367,6 +378,11 @@ public sealed class PluginManager : IAsyncDisposable
         public bool Enabled { get; private set; }
         public string Status { get; private set; } = errors.Count > 0 ? Lang.T("Fehler in plugin.json") : Lang.T("Deaktiviert");
         public bool StatusOk { get; private set; }
+        /// <summary>The running process has sent a status of its own.</summary>
+        public bool Reported { get; private set; }
+        public bool Ready => _ready.Task.IsCompletedSuccessfully;
+        /// <summary>New settings are on their way to a new process: what is known belongs to the old one.</summary>
+        public volatile bool Restarting;
         public ConcurrentDictionary<string, LiveState> States { get; } = new();
         public PluginControl Control { get; } = new();
 
@@ -416,6 +432,7 @@ public sealed class PluginManager : IAsyncDisposable
                     var previous = _loop;
                     Cancel();
                     var stop = _stop = new CancellationTokenSource();
+                    Restarting = true;
                     Status = "Startet …";
                     _loop = Task.Run(async () =>
                     {
@@ -502,6 +519,8 @@ public sealed class PluginManager : IAsyncDisposable
 
         private async Task<string> RunOnceAsync(CancellationToken stop)
         {
+            Reported = false;
+            Restarting = false;
             await using var channel = await owner._launcher.StartAsync(Launch(), stop);
             _channel = channel;
             try
@@ -598,6 +617,7 @@ public sealed class PluginManager : IAsyncDisposable
                     Raise(owner.PageData, "page data", PageId(id, Text(m, "page")!), data.DeepClone());
                     break;
                 case "status":
+                    Reported = true;
                     StatusOk = m["ok"]?.GetValueKind() != JsonValueKind.False;
                     Status = Clip(Scrub(Text(m, "message")), 200) ?? Lang.T("Läuft");
                     Log.Write($"plugin {id}: status ok={StatusOk} {Status}");

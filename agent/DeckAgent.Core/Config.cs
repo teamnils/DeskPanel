@@ -20,6 +20,8 @@ public sealed class DeckConfig
     public string StartPage { get; set; } = "main";
     /// <summary>The PC's own Wi-Fi for the phone. Like the other secrets never part of PublicView.</summary>
     public HotspotConfig Hotspot { get; set; } = new();
+    /// <summary>Use a cable if the phone is plugged in and allows USB debugging.</summary>
+    public bool Usb { get; set; } = true;
     public List<Page> Pages { get; set; } = [];
     /// <summary>Per installed plugin: enabled and its settings. Secrets stay in this admin-only file.</summary>
     public Dictionary<string, PluginConfig> Plugins { get; set; } = [];

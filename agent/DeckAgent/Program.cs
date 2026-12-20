@@ -13,6 +13,7 @@ internal static class Program
     {
         // Helper mode used to start things without admin rights (see UserLauncher).
         if (args is [UserLauncher.ShellExecSwitch, var payload]) return UserLauncher.RunShellExecHelper(payload);
+        if (args is [AdbServerSwitch, var adbPath]) return RunAdbServer(adbPath);
 
         // Runs one plugin without admin rights (see HostLauncher).
         if (args is [HostLauncher.Switch, var pipe]) return HostLauncher.RunHost(pipe);
@@ -26,6 +27,19 @@ internal static class Program
 
         Lang.Init(dataDir);
         if (Option(args, "--selftest") is { } report) return SelfTest.Run(report);
+        // Called by the setup: puts the plugins that come with the program into the data folder.
+        if (args.Contains("--install-plugins"))
+        {
+            Log.Init(dataDir);
+            // A broken config only holds back updates that would need it; missing plugins are still installed.
+            BundledPlugins.Install(Path.Combine(AppContext.BaseDirectory, "plugins"), Path.Combine(dataDir, "plugins"), () =>
+            {
+                var store = new ConfigStore(dataDir);
+                store.LoadOrCreate();
+                return store;
+            });
+            return 0;
+        }
 
         // An agent that was started by a crashed one (see CrashGuard) waits for the dead one's lock.
         var restarts = CrashGuard.Restarts(ref args);
@@ -40,13 +54,21 @@ internal static class Program
         catch (UnauthorizedAccessException) { return 0; }
         using var held = single;
         if (!first && restarts > 0) first = CrashGuard.TakeOver(single);
-        if (!first) return 0;
+        if (!first)
+        {
+            if (args.Contains("--setup-browser"))
+                MessageBox.Show(Lang.T("DeskPanel läuft schon. Öffne die Einrichtung über das Symbol im Infobereich („Einrichtung erneut starten“)."), "DeskPanel");
+            return 0;
+        }
 
         try
         {
             Log.Init(dataDir);
             var store = new ConfigStore(dataDir);
+            // No settings yet means a first installation: only then the assistant shows up by itself.
+            var fresh = !File.Exists(store.FilePath);
             var config = store.LoadOrCreate();
+            if (fresh) SetupMarker.Set(dataDir);
             var loopback = args.Contains("--loopback");
             Log.Write($"agent starting, elevated={Environment.IsPrivilegedProcess}");
 
@@ -61,6 +83,12 @@ internal static class Program
 
             var hotspot = new HotspotService(store, new PowerShellHotspot(Path.Combine(AppContext.BaseDirectory, "hotspot.ps1")));
             server.Hotspot = hotspot;
+            // A development run on this PC only leaves the adb server alone.
+            var adb = Path.Combine(AppContext.BaseDirectory, "adb", "adb.exe");
+            var usb = new UsbBridge(() => server.Port, () => store.Current.Usb, () => StartAdb(adb));
+            server.Usb = usb;
+            store.Changed += _ => usb.Refresh();
+            if (!loopback) usb.Start();
             // A development run on this PC only must not switch the Wi-Fi on.
             if (!loopback) hotspot.Start();
 
@@ -75,14 +103,32 @@ internal static class Program
             using var discovery = new DiscoveryResponder(config.DiscoveryPort, server.Port, loopback);
 
             var editor = new EditorServer(store, new IconStore(dataDir), executor, server.NavigateAsync,
-                () => FilePicker.PickAsync(), server);
+                () => FilePicker.PickAsync(), server) { SetupHost = new SetupHost(dataDir) };
             Task.Run(() => editor.StartAsync(config.EditorPort)).GetAwaiter().GetResult();
             // For automated tests only. An elevated agent never writes a login link to disk.
             if (args.Contains("--write-editor-url") && !Environment.IsPrivilegedProcess)
                 File.WriteAllText(Path.Combine(dataDir, "editor-url.txt"), editor.CreateLoginUrl());
 
             using (new ForegroundWatcher(exe => _ = server.ShowAppAsync(exe)))
-                Application.Run(new TrayContext(dataDir, editor, server));
+            {
+                // The assistant has its own server on a random port, started when it is first needed.
+                EditorServer? assistant = null;
+                string SetupLink()
+                {
+                    if (assistant is null)
+                    {
+                        var next = new EditorServer(store, new IconStore(dataDir), executor, server.NavigateAsync,
+                            () => FilePicker.PickAsync(), server) { SetupHost = new SetupHost(dataDir) };
+                        Task.Run(() => next.StartAsync(0)).GetAwaiter().GetResult();
+                        assistant = next;
+                    }
+                    return assistant.CreateLoginUrl(setup: true);
+                }
+                var browserOnly = args.Contains("--setup-browser");
+                Application.Run(new TrayContext(dataDir, editor, server, SetupLink, browserOnly,
+                    showSetup: browserOnly || (!loopback && SetupMarker.Pending(dataDir))));
+                if (assistant is not null) Task.Run(async () => await assistant.DisposeAsync()).GetAwaiter().GetResult();
+            }
             Task.Run(async () =>
             {
                 await editor.DisposeAsync();
@@ -101,6 +147,24 @@ internal static class Program
         }
     }
 
+    private const string AdbServerSwitch = "--adb-server";
+
+    // Only the adb the setup put next to the program (a protected folder), and never with admin rights.
+    private static bool StartAdb(string adb)
+    {
+        if (!File.Exists(adb)) return false;
+        UserLauncher.StartSelf(AdbServerSwitch, adb);
+        return true;
+    }
+
+    private static int RunAdbServer(string adb)
+    {
+        if (Environment.IsPrivilegedProcess) return 1;
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(adb, "start-server")
+        { UseShellExecute = false, CreateNoWindow = true });
+        return 0;
+    }
+
     private static string? Option(string[] args, string name)
     {
         var i = Array.IndexOf(args, name);
@@ -112,20 +176,29 @@ internal sealed class TrayContext : ApplicationContext
 {
     private readonly NotifyIcon _icon;
 
-    public TrayContext(string dataDir, EditorServer editor, DeckServer server)
+    public TrayContext(string dataDir, EditorServer editor, DeckServer server, Func<string> setupLink, bool browserOnly, bool showSetup)
     {
         var menu = new ContextMenuStrip();
         // The browser runs without admin rights; the link logs in once.
-        void OpenEditor()
+        void Open(bool setup)
         {
-            try { UserLauncher.ShellOpen(editor.CreateLoginUrl(), null); }
+            try
+            {
+                // The assistant in its own window; in the browser if that is not there (or not wanted).
+                var window = Path.Combine(AppContext.BaseDirectory, "DeskPanelSetup.exe");
+                if (!setup) UserLauncher.ShellOpen(editor.CreateLoginUrl(), null);
+                else if (!browserOnly && File.Exists(window)) UserLauncher.ShellOpen(window, $"\"{setupLink()}\"");
+                else UserLauncher.ShellOpen(setupLink(), null);
+            }
             catch (Exception e)
             {
                 Log.Write($"could not open the editor: {e.Message}");
                 MessageBox.Show(Lang.F($"Editor konnte nicht geöffnet werden:\n{e.Message}"), "DeskPanel");
             }
         }
+        void OpenEditor() => Open(false);
         var openItem = menu.Items.Add("", null, (_, _) => OpenEditor());
+        var setupItem = menu.Items.Add("", null, (_, _) => Open(true));
         // Opened through UserLauncher so the Explorer window is not elevated.
         var logItem = menu.Items.Add("", null, (_, _) => UserLauncher.ShellOpen(Path.Combine(dataDir, "logs"), null));
         var exitItem = menu.Items.Add("", null, (_, _) => ExitThread());
@@ -133,6 +206,7 @@ internal sealed class TrayContext : ApplicationContext
         void Texts()
         {
             openItem.Text = Lang.T("Editor öffnen");
+            setupItem.Text = Lang.T("Einrichtung erneut starten");
             logItem.Text = Lang.T("Log-Ordner öffnen");
             exitItem.Text = Lang.T("Beenden");
         }
@@ -143,13 +217,16 @@ internal sealed class TrayContext : ApplicationContext
         _icon.DoubleClick += (_, _) => OpenEditor();
         // The tooltip says how the phone is connected. Events come from server threads.
         _ = menu.Handle;
+        if (showSetup) menu.BeginInvoke(() => Open(true));
         server.PathsChanged += () =>
         {
             if (menu.IsDisposed) return;
             menu.BeginInvoke(() =>
             {
-                var paths = server.PhonePaths.Select(p => p == "hotspot" ? "Hotspot" : "WLAN").ToArray();
-                _icon.Text = paths.Length == 0 ? "DeskPanel DeckAgent" : "DeskPanel: " + string.Join(", ", paths);
+                var paths = server.PhonePaths.Select(p => p switch { "hotspot" => "Hotspot", "usb" => "USB", _ => "WLAN" }).ToList();
+                if (server.Usb?.State == "unauthorized") paths.Add(Lang.T("USB: am Handy erlauben"));
+                var text = paths.Count == 0 ? "DeskPanel DeckAgent" : "DeskPanel: " + string.Join(", ", paths);
+                _icon.Text = text.Length > 63 ? text[..63] : text;
             });
         };
     }

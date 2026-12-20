@@ -2,8 +2,41 @@
   "schema": 1,
   "id": "spiegel",
   "name": { "de": "Bildschirm spiegeln", "en": "Screen mirroring" },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "icon": "monitor",
+  "setup": {
+    "title": {
+      "de": "Bildschirm spiegeln",
+      "en": "Screen mirroring"
+    },
+    "steps": [
+      {
+        "text": {
+          "de": "Ohne weiteres Programm kann jeder vorhandene Bildschirm oder ein Fenster gezeigt werden.",
+          "en": "Without anything else, any existing screen or a window can be shown."
+        }
+      },
+      {
+        "text": {
+          "de": "Für einen zweiten, virtuellen Bildschirm den „Virtual Display Driver“ selbst installieren. Windows fragt dabei nach Administratorrechten.",
+          "en": "For a second, virtual screen install the “Virtual Display Driver” yourself. Windows asks for administrator rights."
+        },
+        "link": "https://github.com/VirtualDrivers/Virtual-Display-Driver"
+      },
+      {
+        "text": {
+          "de": "Quelle wählen und „Verbindung testen“ drücken.",
+          "en": "Choose the source and press “Test connection”."
+        }
+      }
+    ],
+    "fields": [
+      "source",
+      "window",
+      "fps"
+    ],
+    "test": true
+  },
   "run": { "file": "plugin.ps1" },
   "settings": [
     { "key": "source", "type": "select", "label": { "de": "Quelle beim Öffnen", "en": "Source when opening" }, "default": "auto",

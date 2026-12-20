@@ -2,8 +2,32 @@
   "schema": 1,
   "id": "spotify",
   "name": "Spotify",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "icon": "music",
+  "setup": {
+    "title": {
+      "de": "Spotify",
+      "en": "Spotify"
+    },
+    "steps": [
+      {
+        "text": {
+          "de": "Nichts einzurichten: DeskPanel liest und steuert Spotify über die Windows-Mediensteuerung. Kein Konto, kein Login, keine Client-ID.",
+          "en": "Nothing to set up: DeskPanel reads and controls Spotify through the Windows media controls. No account, no login, no client ID."
+        }
+      },
+      {
+        "text": {
+          "de": "Starte die Spotify-App, spiele etwas ab und drücke „Verbindung testen“.",
+          "en": "Start the Spotify app, play something and press “Test connection”."
+        }
+      }
+    ],
+    "fields": [
+      "quelle"
+    ],
+    "test": true
+  },
   "run": { "file": "plugin.ps1" },
   "settings": [
     {

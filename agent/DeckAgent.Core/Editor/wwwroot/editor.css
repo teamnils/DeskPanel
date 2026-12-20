@@ -64,3 +64,5 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 #hs-status .line { display: block; }
 
 #diagnostics { margin: 6px 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; user-select: text; }
+img.qr { display: block; width: 180px; height: 180px; margin: 6px 0; }
+a { color: var(--accent); }

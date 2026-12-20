@@ -233,7 +233,7 @@ function Update-All {
     if ($script:winrtError) { Send-Status $false 'Windows-Mediensteuerung nicht verfügbar' }
     elseif ($script:comboError) { Send-Status $false $script:comboError }
     elseif ($st.ok) { Send-Status $true 'Verbunden' }
-    else { Send-Status $true $st.hint }
+    else { Send-Status $false $st.hint }   # nothing to control: the setup test must not say "connected"
 
     foreach ($b in @($script:buttons.Keys)) {
         $a = $script:buttons[$b]

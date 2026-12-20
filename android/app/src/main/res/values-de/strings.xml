@@ -12,4 +12,6 @@
     <string name="update_allow_install">„Unbekannte Apps installieren“ für DeskPanel erlauben und es noch einmal versuchen.</string>
     <string name="update_manual">Notfalls im Handy-Browser öffnen: %1$s</string>
     <string name="update_install_failed">Installation fehlgeschlagen.</string>
+    <string name="scan_hint">Kamera auf den QR-Code am PC richten. Zum Abbrechen tippen.</string>
+    <string name="scan_no_camera">Die Kamera ist nicht verfügbar. Bitte den 6-stelligen Code eintippen.</string>
 </resources>

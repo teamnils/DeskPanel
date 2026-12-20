@@ -1,5 +1,6 @@
 package local.deskpanel
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
@@ -41,6 +42,25 @@ import kotlin.math.roundToInt
 
 /** The full screen WebView with the bundled UI and the bridge to it. */
 class MainActivity : Activity() {
+    private fun scanQr() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+        } else {
+            startActivityForResult(Intent(this, ScanActivity::class.java), REQUEST_SCAN)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != REQUEST_CAMERA) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) scanQr()
+        else sink(JSONObject().put("type", "pairResult").put("ok", false).put("error", "no_camera").toString())
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_SCAN || resultCode != RESULT_OK) return
+        data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { Panel.pairLink(it) }
+    }
+
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private var pluginWeb: WebView? = null
@@ -217,6 +237,7 @@ class MainActivity : Activity() {
             "saveSettings" -> Panel.saveSettings(m)
             "setLanguage" -> Panel.setLanguage(m)
             "pair" -> Panel.pair(m)
+            "scanQr" -> scanQr()
             "closeApp" -> closeApp()
             "requestAdmin" -> requestAdmin()
             "update" -> Panel.requestUpdate()
@@ -573,6 +594,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val REQUEST_CAMERA = 71
+        private const val REQUEST_SCAN = 72
         private const val HOST = "panel.invalid"
         private val ACTION_ID = Regex("[A-Za-z0-9_-]{1,40}")
 

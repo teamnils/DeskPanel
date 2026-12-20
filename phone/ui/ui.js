@@ -435,7 +435,7 @@
     badge.className = pc === 'connecting' ? 'wait' : pc === 'online' ? 'path' : '';
     clear(badge);
     if (pc === 'online') {
-      if (state.path) badge.appendChild(document.createTextNode(state.path.path === 'hotspot' ? 'Hotspot' : 'WLAN'));
+      if (state.path) badge.appendChild(document.createTextNode(pathName()));
     } else {
       if (pc === 'offline') badge.appendChild(icon('wifi-off'));
       var label = state.link.unauthorized ? t('Neu koppeln') : pc === 'offline' ? t('PC offline') : t('Verbinde …');
@@ -972,7 +972,7 @@
     });
     box.appendChild(el('h2', null, t('Menü')));
     if (state.path && state.link.pc === 'online') {
-      box.appendChild(el('p', null, t('Verbunden über {0}', state.path.path === 'hotspot' ? 'Hotspot' : 'WLAN')));
+      box.appendChild(el('p', null, t('Verbunden über {0}', pathName())));
       if (betterWay()) box.appendChild(el('p', null, t('Der PC-Hotspot ist an. Dieses Handy damit verbinden.')));
     }
     box.appendChild(choices);
@@ -981,6 +981,8 @@
   }
 
   // The phone is on the home Wi-Fi although the PC offers its hotspot; which network is joined is Android's choice.
+  function pathName() { return { hotspot: 'Hotspot', usb: 'USB' }[state.path.path] || 'WLAN'; }
+
   function betterWay() { return Boolean(state.path && state.path.path === 'wlan' && state.path.hotspot); }
 
   var pairStatus = null;
@@ -993,6 +995,8 @@
     no_pin: t('Am PC erst eine PIN setzen.'),
     wrong_code: t('Falscher Code.'),
     bad_server: t('Gegenstelle ist nicht dein PC.'),
+    bad_qr: t('Das ist kein DeskPanel-Code.'),
+    no_camera: t('Ohne Kamera-Erlaubnis bitte den Code eintippen.'),
   };
 
   function showPairStatus(text) { if (pairStatus) pairStatus.textContent = text; }
@@ -1031,6 +1035,10 @@
     pairStatus = el('span', 'status');
     pairStatus.setAttribute('role', 'status');
     pairing.appendChild(pairButton);
+    pairing.appendChild(button('plain', t('QR-Code scannen'), function () {
+      showPairStatus('');
+      post({ type: 'scanQr' });
+    }));
     pairing.appendChild(pairStatus);
     fields.appendChild(pairing);
     var languageSelect = el('select');

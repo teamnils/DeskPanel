@@ -58,21 +58,11 @@ try {
     icacls $plugins /grant "${users}:(OI)(CI)RX" /Q | Out-Null
     $bundled = Join-Path $Source 'plugins'
     if (Test-Path $bundled) {
-        # a plugin is only written if it is missing or the bundled one is newer; nothing is deleted, so your own
-        # folders, extra files and a newer installed version stay
-        function Get-PluginVersion($folder) {
-            try { [version](Get-Content -LiteralPath (Join-Path $folder 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { $null }
-        }
-        foreach ($folder in Get-ChildItem $bundled -Directory) {
-            $target = Join-Path $plugins $folder.Name
-            if (Test-Path (Join-Path $target 'plugin.json')) {
-                $have = Get-PluginVersion $target
-                $offered = Get-PluginVersion $folder.FullName
-                if (-not $have -or -not $offered -or $offered -le $have) { continue }
-            }
-            New-Item -ItemType Directory -Force $target | Out-Null
-            Copy-Item (Join-Path $folder.FullName '*') $target -Recurse -Force
-        }
+        # the agent itself puts the plugins in place (one tested routine for setup and Linux): only missing or
+        # newer ones, nothing is deleted, and saved settings stay
+        $run = Start-Process -FilePath $exe -ArgumentList '--install-plugins', '--data-dir', ('"{0}"' -f $data) -Wait -PassThru
+        if ($run.ExitCode -ne 0) { Write-Warning "plugins could not be installed (exit $($run.ExitCode))" }
+
     }
 
     # firewall: only the local subnet, only this program

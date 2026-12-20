@@ -25,6 +25,18 @@ if (-not $SkipPublish) {
     dotnet publish (Join-Path $root 'agent\DeckAgent') -c Release -r win-x64 --self-contained -p:DebugType=none -p:DebugSymbols=false -o $agent --nologo -v q
     if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 }
+# the window of the setup assistant (Rust); without it the assistant opens in the browser
+if (-not $SkipPublish) {
+    if (-not (Select-String -Path (Join-Path $root 'setup-window\Cargo.toml') -SimpleMatch "version = `"$Version`"" -Quiet)) {
+        throw "setup-window\Cargo.toml does not say version $Version"
+    }
+    if (Get-Command cargo -ErrorAction SilentlyContinue) {
+        cargo build --release --quiet --manifest-path (Join-Path $root 'setup-window\Cargo.toml')
+        if ($LASTEXITCODE) { throw 'cargo build failed' }
+        Copy-Item (Join-Path $root 'setup-window\target\release\DeskPanelSetup.exe') $agent -Force
+    }
+    else { Write-Warning 'No Rust toolchain: the setup window is left out, the assistant opens in the browser.' }
+}
 if ($Apk) { Copy-Item $Apk (Join-Path $agent 'DeskPanel.apk') -Force }
 if (-not (Test-Path (Join-Path $agent 'DeskPanel.apk'))) { Write-Warning 'No DeskPanel.apk in the setup: the phone app download in the editor will not work. Pass -Apk.' }
 

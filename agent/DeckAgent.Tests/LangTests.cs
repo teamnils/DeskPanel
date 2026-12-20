@@ -54,6 +54,21 @@ public sealed partial class LangTests
     }
 
     [Fact]
+    public void Every_text_of_the_setup_assistant_exists_in_the_table()
+    {
+        var table = Table("en");
+        var code = File.ReadAllText(Path.Combine(Root, "DeckAgent.Core", "Editor", "wwwroot", "setup.js"));
+        var keys = Regex.Matches(code, @"\bt\('((?:[^'\\]|\\.)*)'\)").Select(m => m.Groups[1].Value).ToList();
+        foreach (Match m in Regex.Matches(code, @"\bt`([^`]*)`"))
+        {
+            var i = 0;
+            keys.Add(Regex.Replace(m.Groups[1].Value, @"\$\{(?:[^{}]|\{[^{}]*\})*\}", _ => "{" + i++ + "}"));
+        }
+        Assert.True(keys.Count > 60, "the pattern no longer finds the texts");
+        Assert.Empty(keys.Where(k => !table.ContainsKey(k)));
+    }
+
+    [Fact]
     public void Every_text_used_in_the_code_exists_in_the_table()
     {
         var table = Table("en");

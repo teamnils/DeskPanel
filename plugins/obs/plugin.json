@@ -2,8 +2,40 @@
   "schema": 1,
   "id": "obs",
   "name": "OBS",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "icon": "video",
+  "setup": {
+    "title": {
+      "de": "OBS einrichten",
+      "en": "Set up OBS"
+    },
+    "steps": [
+      {
+        "text": {
+          "de": "In OBS: „Werkzeuge → WebSocket-Servereinstellungen“ und „WebSocket-Server aktivieren“ anhaken.",
+          "en": "In OBS: “Tools → WebSocket Server Settings” and tick “Enable WebSocket server”."
+        }
+      },
+      {
+        "text": {
+          "de": "„Verbindungsinformationen anzeigen“: Passwort kopieren und unten einfügen. Port ist normalerweise:",
+          "en": "“Show Connect Info”: copy the password and paste it below. The port is usually:"
+        },
+        "copy": "4455"
+      },
+      {
+        "text": {
+          "de": "OBS offen lassen und „Verbindung testen“ drücken.",
+          "en": "Keep OBS open and press “Test connection”."
+        }
+      }
+    ],
+    "fields": [
+      "password",
+      "port"
+    ],
+    "test": true
+  },
   "run": { "file": "plugin.ps1" },
   "settings": [
     { "key": "password", "type": "secret", "label": { "de": "WebSocket-Passwort", "en": "WebSocket password" } },

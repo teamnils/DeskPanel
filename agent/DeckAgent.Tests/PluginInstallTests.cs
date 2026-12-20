@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using DeckAgent.Core;
 using DeckAgent.Core.Plugins;
 
 namespace DeckAgent.Tests;
@@ -71,19 +72,69 @@ public sealed class PluginInstallTests : IDisposable
         Check();
     }
 
-    /// <summary>The copy step taken from the real scripts, run on a temporary folder.</summary>
-    [Theory]
-    [InlineData("installer/setup-deskpanel.ps1", "function Get-PluginVersion", "\nif ($Mode -eq 'admin') {\n    # firewall")]
-    [InlineData("agent/scripts/install.ps1", "function Get-PluginVersion", "\n    }\n\n    # firewall")]
-    public async Task The_windows_install_scripts_keep_newer_plugins_and_own_files(string script, string from, string to)
+    private static void Manifest(string root, string version, string clientDefault)
     {
-        if (!OperatingSystem.IsWindows()) return;
-        var text = File.ReadAllText(Path.Combine(PluginRig.Repository(), script)).Replace("\r\n", "\n");
-        var start = text.IndexOf(from, StringComparison.Ordinal);
-        var block = text[start..text.IndexOf(to, start, StringComparison.Ordinal)].TrimEnd();
-        if (script.StartsWith("installer")) block = block[..block.LastIndexOf('}')]; // closes "if (Test-Path $bundled)"
-        Arrange();
-        await PowerShellScript.RunAsync($"$bundled = '{Bundled}'; $plugins = '{Data}'; $Mode = 'user'\n{block}");
-        Check();
+        var folder = Directory.CreateDirectory(Path.Combine(root, "discord")).FullName;
+        File.WriteAllText(Path.Combine(folder, "plugin.json"),
+            $"{{\"id\":\"discord\",\"version\":\"{version}\",\"settings\":[{{\"key\":\"clientid\",\"default\":\"{clientDefault}\"}},{{\"key\":\"other\",\"default\":\"old\"}}]}}");
+    }
+
+    private ConfigStore Settings()
+    {
+        var store = new ConfigStore(Path.Combine(_dir.Path, "data"));
+        store.LoadOrCreate();
+        return store;
+    }
+
+    [Theory]
+    [InlineData(null, "111111111111111111")]                 // only in the old plugin.json: kept in the settings
+    [InlineData("222222222222222222", "222222222222222222")] // the user's saved value stays
+    public void An_id_that_only_the_old_version_carried_survives_the_update(string? saved, string expected)
+    {
+        Manifest(Bundled, "2.1.0", "");
+        Manifest(Data, "2.0.0", "111111111111111111");
+        var store = Settings();
+        if (saved is not null)
+        {
+            var next = ConfigStore.Clone(store.Current);
+            next.Plugins["discord"] = new PluginConfig { Values = { ["clientid"] = saved } };
+            store.Save(next);
+        }
+        BundledPlugins.Install(Bundled, Data, () => store);
+
+        var after = Settings().Current;
+        Assert.Equal(expected, after.Plugins["discord"].Values["clientid"]);
+        Assert.False(after.Plugins["discord"].Enabled);
+        Assert.False(after.Plugins["discord"].Values.ContainsKey("other"));
+        Assert.Contains("2.1.0", File.ReadAllText(Path.Combine(Data, "discord", "plugin.json")));
+    }
+
+    [Fact]
+    public void A_broken_config_holds_back_only_the_update_that_needs_it()
+    {
+        Manifest(Bundled, "2.1.0", "");
+        Manifest(Data, "2.0.0", "111111111111111111");
+        Directory.CreateDirectory(Path.Combine(Bundled, "new"));
+        File.WriteAllText(Path.Combine(Bundled, "new", "plugin.json"), "{\"version\":\"1.0.0\"}");
+        var broken = Path.Combine(_dir.Path, "data");
+        Directory.CreateDirectory(broken);
+        File.WriteAllText(Path.Combine(broken, "config.json"), "not json");
+
+        BundledPlugins.Install(Bundled, Data, Settings);
+
+        Assert.Equal("not json", File.ReadAllText(Path.Combine(broken, "config.json")));
+        Assert.Contains("2.0.0", File.ReadAllText(Path.Combine(Data, "discord", "plugin.json")));
+        Assert.True(File.Exists(Path.Combine(Data, "new", "plugin.json")));
+    }
+
+    [Fact]
+    public void If_the_old_values_cannot_be_read_the_old_version_stays()
+    {
+        Manifest(Bundled, "2.1.0", "");
+        Manifest(Data, "2.0.0", "111111111111111111");
+        File.WriteAllText(Path.Combine(Data, "discord", "plugin.json"),
+            "{\"version\":\"2.0.0\",\"settings\":\"broken\"}");
+        BundledPlugins.Install(Bundled, Data, Settings);
+        Assert.Contains("2.0.0", File.ReadAllText(Path.Combine(Data, "discord", "plugin.json")));
     }
 }

@@ -302,6 +302,27 @@ $lines | powershell -NoProfile -ExecutionPolicy Bypass -File .\plugin.ps1
 With DeskPanel: *Plugins neu laden*, then read the status in the editor and press *Testen* (test) in the
 button editor. Errors are in `C:\ProgramData\DeskPanel\logs\agent.log`.
 
+## Setup page (optional, DeskPanel 1.11.0 or newer)
+
+`setup` describes the guided page of the setup assistant. **Older agents (up to 1.10.1) reject a `plugin.json`
+with this field**, so a plugin that uses it needs DeskPanel 1.11.0.
+
+```json
+"setup": {
+  "title": { "de": "Beispiel einrichten", "en": "Set up the example" },
+  "steps": [
+    { "text": { "de": "…", "en": "…" }, "link": "https://example.org", "copy": "a value to copy" }
+  ],
+  "fields": ["name"],
+  "test": true
+}
+```
+
+- `steps`: at most 12; `link` must start with `https://`, `copy` is up to 200 characters.
+- `fields`: keys from `settings`, entered on the same page (secrets stay write-only).
+- `test`: offers **Test connection**. The plugin is switched on and the last `status` it sent is shown, so send
+  a `status` in plain words for both success and failure.
+
 ## Checklist
 
 - [ ] `id` equals the folder name, `schema` 1, no unknown fields

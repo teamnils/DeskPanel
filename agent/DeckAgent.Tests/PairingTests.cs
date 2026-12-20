@@ -188,6 +188,24 @@ public sealed class PairingServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_qr_codes_exist_only_while_pairing_is_open()
+    {
+        // The same text the app's test reads.
+        Assert.Equal("deskpanel://pair?h=192.168.1.20,10.0.0.5&p=8765&c=042137",
+            QrCodes.PairLink(["192.168.1.20", "10.0.0.5"], 8765, "042137"));
+        Assert.StartsWith("data:image/svg+xml;base64,", QrCodes.Image("x"));
+
+        _store.Current.Pin = "4711";
+        Assert.Null((await Json(await _http.GetAsync("/api/pairing", Ct)))["qr"]);
+        _server.Pairing.Open();
+        var open = await Json(await _http.GetAsync("/api/pairing", Ct));
+        // A test PC without a network has no address to put into the code.
+        if (open["urls"]!.AsArray().Count > 0) Assert.StartsWith("data:image/svg+xml", (string)open["qr"]!);
+        _server.Pairing.Close();
+        Assert.Null((await Json(await _http.GetAsync("/api/pairing", Ct)))["qr"]);
+    }
+
+    [Fact]
     public async Task Three_wrong_codes_end_the_window()
     {
         _store.Current.Pin = "4711";

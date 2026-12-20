@@ -2,8 +2,59 @@
   "schema": 1,
   "id": "discord",
   "name": "Discord",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "icon": "headphones",
+  "setup": {
+    "title": {
+      "de": "Discord einrichten",
+      "en": "Set up Discord"
+    },
+    "steps": [
+      {
+        "text": {
+          "de": "Öffne das Discord-Entwicklerportal und klicke „New Application“ (Name z. B. DeskPanel).",
+          "en": "Open the Discord developer portal and click “New Application” (name it e.g. DeskPanel)."
+        },
+        "link": "https://discord.com/developers/applications"
+      },
+      {
+        "text": {
+          "de": "Links „OAuth2“: Schalter „Public Client“ einschalten.",
+          "en": "On the left, “OAuth2”: switch on “Public Client”."
+        }
+      },
+      {
+        "text": {
+          "de": "Bei „Redirects“ genau diese Adresse hinzufügen und speichern:",
+          "en": "Under “Redirects” add exactly this address and save:"
+        },
+        "copy": "http://127.0.0.1"
+      },
+      {
+        "text": {
+          "de": "Mehr nicht: kein Bot, keine Berechtigungen, keine Intents, kein Client Secret.",
+          "en": "Nothing else: no bot, no permissions, no intents, no client secret."
+        }
+      },
+      {
+        "text": {
+          "de": "Unter „General Information“ die „Application ID“ kopieren und unten einfügen.",
+          "en": "Under “General Information” copy the “Application ID” and paste it below."
+        }
+      },
+      {
+        "text": {
+          "de": "Discord auf dem PC starten, „Verbindung testen“ und in Discord auf „Autorisieren“ klicken.",
+          "en": "Start Discord on the PC, press “Test connection” and click “Authorize” in Discord."
+        }
+      }
+    ],
+    "fields": [
+      "clientid",
+      "webhook"
+    ],
+    "test": true
+  },
   "run": { "file": "plugin.ps1" },
   "settings": [
     { "key": "clientid", "type": "text", "label": { "de": "Discord Anwendungs-ID (einmal eintragen, siehe README)", "en": "Discord application ID (enter once, see README)" }, "default": "" },

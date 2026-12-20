@@ -19,8 +19,8 @@ android {
         minSdk = 26
         // One sideloaded phone with Android 9: target exactly that behaviour.
         targetSdk = 28
-        versionCode = 15
-        versionName = "1.10.1"
+        versionCode = 16
+        versionName = "1.11.0"
     }
 
     signingConfigs {
@@ -83,4 +83,6 @@ tasks.named("preBuild") { dependsOn(uiAssets) }
 
 dependencies {
     implementation(project(":core"))
+    // QR decoding only; the camera is used directly.
+    implementation("com.google.zxing:core:3.5.3")
 }

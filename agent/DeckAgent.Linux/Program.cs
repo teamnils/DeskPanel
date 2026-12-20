@@ -38,7 +38,7 @@ internal static class Program
             var config = store.LoadOrCreate();
             var loopback = args.Contains("--loopback");
             var pluginsDir = PlatformPaths.PluginsDir(dataDir);
-            BundledPlugins.Install(Path.Combine(AppContext.BaseDirectory, "plugins"), pluginsDir);
+            BundledPlugins.Install(Path.Combine(AppContext.BaseDirectory, "plugins"), pluginsDir, () => store);
             Log.Write($"agent starting on Linux, session={Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "unknown"}");
 
             var executor = new ActionExecutor(new LinuxActions());
@@ -54,6 +54,10 @@ internal static class Program
             using var discovery = new DiscoveryResponder(config.DiscoveryPort, server.Port, loopback);
 
             // No native file dialog yet: the editor falls back to typing the path.
+            var usb = new UsbBridge(() => server.Port, () => store.Current.Usb, StartAdb);
+            server.Usb = usb;
+            store.Changed += _ => usb.Refresh();
+            if (!loopback) usb.Start();
             var editor = new EditorServer(store, new IconStore(dataDir), executor, server.NavigateAsync,
                 () => Task.FromResult<string?>(null), server);
             await editor.StartAsync(config.EditorPort);
@@ -115,6 +119,16 @@ internal static class Program
         if (Directory.Exists(dataDir)) Directory.Delete(dataDir, true);
         Console.WriteLine(T("Autostart und Konfiguration entfernt.", "Autostart and configuration removed."));
         return 0;
+    }
+
+    private static bool StartAdb()
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.Start("adb", "start-server");
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
     private static string? Option(string[] args, string name)

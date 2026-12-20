@@ -57,6 +57,8 @@ english.TaskAutostart=Start DeskPanel with Windows
 english.LaunchApp=Start DeskPanel now
 english.KeepData=Keep your settings and plugins (config.json, plugins, logs)?%n%nYes keeps them, No deletes them.
 english.SetupFailed=The setup could not finish its configuration (see %TEMP%\DeskPanel-setup.log). DeskPanel may not start automatically.
+english.TaskUsb=USB cable support (downloads adb from Google, about 8 MB, Android SDK licence applies)
+english.UsbFailed=adb could not be downloaded. DeskPanel works over Wi-Fi as usual; run the setup again to add USB later.
 english.UserModeNote=Installed for your user only: the CPU temperature sensors and the firewall rule are not available. Windows may ask once to allow the network.
 german.TaskIcons=Verknüpfungen:
 german.TaskDesktop=Verknüpfung auf dem Desktop erstellen
@@ -65,12 +67,15 @@ german.TaskAutostart=DeskPanel mit Windows starten
 german.LaunchApp=DeskPanel jetzt starten
 german.KeepData=Einstellungen und Plugins behalten (config.json, Plugins, Logs)?%n%nJa behält sie, Nein löscht sie.
 german.SetupFailed=Die Einrichtung konnte nicht abgeschlossen werden (siehe %TEMP%\DeskPanel-setup.log). DeskPanel startet eventuell nicht automatisch.
+german.TaskUsb=Unterstützung fürs USB-Kabel (lädt adb von Google, ca. 8 MB, es gilt die Android-SDK-Lizenz)
+german.UsbFailed=adb konnte nicht geladen werden. DeskPanel funktioniert wie gewohnt über WLAN; für USB das Setup später erneut ausführen.
 german.UserModeNote=Nur für dein Benutzerkonto installiert: CPU-Temperatursensoren und die Firewall-Regel fehlen. Windows fragt evtl. einmal nach der Netzwerkfreigabe.
 
 [Tasks]
 Name: "startmenu"; Description: "{cm:TaskStartMenu}"; GroupDescription: "{cm:TaskIcons}"
 Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:TaskIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:TaskAutostart}"
+Name: "usbtools"; Description: "{cm:TaskUsb}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -111,6 +116,21 @@ begin
   if IsAdminInstallMode then Result := 'admin' else Result := 'user';
 end;
 
+// adb comes straight from Google, a fixed version with a known checksum. Without it only USB is missing.
+function AdbArgument: String;
+begin
+  Result := '';
+  if not WizardIsTaskSelected('usbtools') then Exit;
+  try
+    DownloadTemporaryFile('https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip', 'platform-tools.zip',
+      '03970b47fa3fa4115287c1ed1a47226bbee4d7af467abf42b31ddcdbac02722a', nil);
+    Result := Format(' -AdbZip "%s"', [ExpandConstant('{tmp}\platform-tools.zip')]);
+  except
+    Log(GetExceptionMessage);
+    SuppressibleMsgBox(CustomMessage('UsbFailed'), mbInformation, MB_OK, IDOK);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
@@ -125,7 +145,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     if WizardIsTaskSelected('autostart') then Auto := 1 else Auto := 0;
-    if Powershell(Format('-File "%s" -Action configure -InstallDir "%s" -Mode %s -Autostart %d', [ExpandConstant('{tmp}\setup-deskpanel.ps1'), RemoveBackslash(ExpandConstant('{app}')), ModeName, Auto])) <> 0 then
+    if Powershell(Format('-File "%s" -Action configure -InstallDir "%s" -Mode %s -Autostart %d%s', [ExpandConstant('{tmp}\setup-deskpanel.ps1'), RemoveBackslash(ExpandConstant('{app}')), ModeName, Auto, AdbArgument])) <> 0 then
       MsgBox(CustomMessage('SetupFailed'), mbError, MB_OK)
     else if (not IsAdminInstallMode) and (not WizardSilent) then
       MsgBox(CustomMessage('UserModeNote'), mbInformation, MB_OK);

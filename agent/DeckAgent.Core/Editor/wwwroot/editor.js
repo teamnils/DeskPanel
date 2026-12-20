@@ -572,6 +572,7 @@ function renderPlugins() {
       el('h3', {}, p.name + (p.version ? ' ' + p.version : '')),
       p.errors.length ? el('p', { className: 'bad' }, p.errors.join('\n'))
         : el('p', { className: p.enabled && !p.statusOk ? 'bad' : 'hint' }, t`Status: ${p.status}`),
+      p.errors.length || !p.setup ? null : el('p', {}, el('a', { href: '/setup#plugin=' + p.id }, t('Einrichtung öffnen'))),
       p.errors.length ? null : el('label', { className: 'check' },
         el('input', { type: 'checkbox', checked: entry.enabled, onchange: (e) => { entry.enabled = e.target.checked; changed(); renderPlugins(); } }), t('Aktiv')),
       ...(p.settings || []).map((f) => pluginField(f, entry.values,
@@ -835,12 +836,38 @@ function render() {
   $('chef-url').value = config.chefUrl || '';
   $('chef-token').value = config.chefToken || '';
   $('chef-token').placeholder = config.hasChefToken ? t('gespeichert (leer = behalten)') : t('vom Server');
+  $('usb-enabled').checked = config.usb;
   $('hs-enabled').checked = config.hotspot.enabled;
   $('hs-ssid').value = config.hotspot.ssid;
   $('hs-password').value = config.hotspot.password || '';
   $('hs-password').placeholder = config.hotspot.hasPassword ? t('gespeichert (leer = behalten)') : t('mindestens 8 Zeichen');
   applyAccent();
 }
+
+/* ---------- USB ---------- */
+
+function usbText(u) {
+  if (u.phones.includes('usb')) return t('Handy per USB verbunden.');
+  return {
+    off: t('Aus.'),
+    noadb: t('adb ist nicht installiert. WLAN funktioniert wie gewohnt.'),
+    nodevice: t('Kein Handy per USB. Am Handy einmal „USB-Debugging“ einschalten und das Kabel anstecken.'),
+    unauthorized: t('Am Handy „USB-Debugging erlauben“ bestätigen.'),
+    offline: t('Handy antwortet nicht. Kabel neu anstecken.'),
+    error: t('USB geht gerade nicht (siehe Log). WLAN funktioniert wie gewohnt.'),
+    ready: t('USB bereit, warte auf die App.'),
+  }[u.state] || '';
+}
+
+async function watchUsb() {
+  try {
+    $('usb-status').textContent = usbText(await api('/api/usb'));
+  } catch {
+    $('usb-status').textContent = '';
+  }
+  setTimeout(watchUsb, 3000);
+}
+$('usb-enabled').addEventListener('change', (e) => { config.usb = e.target.checked; changed(); });
 
 /* ---------- hotspot ---------- */
 
@@ -898,11 +925,13 @@ function showPairing(p) {
   const minutes = Math.floor(p.secondsLeft / 60);
   const seconds = String(p.secondsLeft % 60).padStart(2, '0');
   box.replaceChildren(
+    ...(p.qr ? [el('p', { class: 'hint' }, t('In der App „QR-Code scannen“:')), el('img', { class: 'qr', src: p.qr, alt: t('QR-Code zum Koppeln') })] : []),
     el('p', { class: 'hint' }, t('Code für das Handy:')),
     el('p', { class: 'code' }, p.code),
     el('p', { class: 'hint' }, t`Noch ${minutes}:${seconds} gültig, höchstens 3 Fehlversuche.`),
     el('p', { class: 'hint' }, p.apk ? t('App im Handy-Browser laden:') : t('Die App-Datei (APK) fehlt auf diesem PC.')),
     ...(p.apk ? p.urls.map((url) => el('p', { class: 'url' }, url)) : []),
+    ...(p.appQr ? [el('img', { class: 'qr', src: p.appQr, alt: t('QR-Code zum Laden der App') })] : []),
   );
   pairingTimer = setTimeout(() => attempt(async () => showPairing(await api('/api/pairing'))), 1000);
 }
@@ -981,4 +1010,5 @@ addEventListener('keydown', (e) => {
   await attempt(async () => { iconSet = await (await fetch('/icons.json')).json(); });
   await load();
   watchHotspot();
+  watchUsb();
 })();

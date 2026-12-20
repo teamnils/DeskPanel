@@ -17,7 +17,7 @@ namespace DeckAgent.Core.Editor;
 /// Anyone who gets a session can define actions, so: single-use login code, HttpOnly cookie,
 /// exact Host check (DNS rebinding) and exact Origin check on writes (cross-site requests).
 /// </summary>
-public sealed class EditorServer : IAsyncDisposable
+public sealed partial class EditorServer : IAsyncDisposable
 {
     private const long MaxBodyBytes = 3_000_000;
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromSeconds(60);
@@ -64,6 +64,8 @@ public sealed class EditorServer : IAsyncDisposable
     private object PairingState()
     {
         var window = _server?.Pairing.Current;
+        var addresses = _server is null ? [] : LanAddresses().Select(ip => ip.ToString()).ToArray();
+        var downloads = addresses.Select(ip => $"http://{ip}:{_server!.Port}/app").ToArray();
         return new
         {
             pinSet = _store.Current.Pin.Length > 0,
@@ -72,7 +74,9 @@ public sealed class EditorServer : IAsyncDisposable
             secondsLeft = window is null ? 0 : (int)window.Value.Left.TotalSeconds,
             paired = _server?.Pairing.Succeeded ?? false,
             apk = _server is not null && File.Exists(_server.ApkPath),
-            urls = _server is null ? [] : LanAddresses().Select(ip => $"http://{ip}:{_server.Port}/app").ToArray(),
+            urls = downloads,
+            qr = window is null || addresses.Length == 0 ? null : QrCodes.Image(QrCodes.PairLink(addresses, _server!.Port, window.Value.Code)),
+            appQr = window is null || downloads.Length == 0 || !File.Exists(_server!.ApkPath) ? null : QrCodes.Image(downloads[0]),
         };
     }
 
@@ -89,11 +93,11 @@ public sealed class EditorServer : IAsyncDisposable
             .Select(a => a.ToString());
 
     /// <summary>A URL that logs one browser in, once, within a minute.</summary>
-    public string CreateLoginUrl()
+    public string CreateLoginUrl(bool setup = false)
     {
         var code = Secret();
         _codes[code] = DateTime.UtcNow;
-        return $"http://127.0.0.1:{Port}/login?code={code}";
+        return $"http://127.0.0.1:{Port}/login?code={code}{(setup ? "&page=setup" : "")}";
     }
 
     public async Task StartAsync(int port)
@@ -156,7 +160,8 @@ public sealed class EditorServer : IAsyncDisposable
             var session = Secret();
             _sessions[session] = 0;
             ctx.Response.Cookies.Append(CookieName, session, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
-            return Results.Redirect("/");
+            // A fixed list: the link never decides where to go on its own.
+            return Results.Redirect(ctx.Request.Query["page"] == "setup" ? "/setup" : "/");
         });
 
         app.MapGet("/", () => Asset("index.html", "text/html; charset=utf-8"));
@@ -165,6 +170,8 @@ public sealed class EditorServer : IAsyncDisposable
         app.MapGet("/icons.json", () => Results.Bytes(IconStore.SetJson, "application/json"));
         app.MapGet("/icons/img/{hash}", (string hash) =>
             _icons.ImagePath("img:" + hash) is { } path ? Results.File(path, "image/png") : Results.NotFound());
+
+        MapSetup(app);
 
         app.MapGet("/api/config", () => Results.Json(Editable(_store.Current), ConfigStore.Json));
         // The cast matters: as a plain RequestDelegate the returned result would be thrown away.
@@ -192,12 +199,19 @@ public sealed class EditorServer : IAsyncDisposable
         });
 
         app.MapGet("/api/diagnostics", () => Results.Json(new { text = _server?.DiagnosticsText() ?? "" }));
+        app.MapGet("/api/usb", () => Results.Json(new { state = _server?.Usb?.State ?? "off", phones = _server?.PhonePaths ?? [] }));
         app.MapGet("/api/mics", () => Results.Json(Microphones().Select(m => new { id = m.Id, name = m.Name }), ConfigStore.Json));
         app.MapGet("/api/plugins", () => Results.Json(PluginList(), ConfigStore.Json));
         app.MapPost("/api/plugins/reload", async () =>
         {
             if (_server?.Plugins is { } plugins) await plugins.ReloadAsync();
             return Results.Json(PluginList(), ConfigStore.Json);
+        });
+        app.MapPost("/api/plugins/test", async (TestPluginRequest r, CancellationToken ct) =>
+        {
+            if (_server?.Plugins is not { } plugins) return Results.Json(new { ok = false, message = "" });
+            var (ok, message) = await plugins.TestAsync(r.Plugin ?? "", ct);
+            return Results.Json(new { ok, message });
         });
         app.MapPost("/api/plugins/options", async (OptionsRequest r, CancellationToken ct) =>
         {
@@ -354,6 +368,7 @@ public sealed class EditorServer : IAsyncDisposable
     private sealed record PairingRequest(bool Open);
     private sealed record HotspotRequest(bool On);
     private sealed record OptionsRequest(string? Plugin, string? Action, string? Field);
+    private sealed record TestPluginRequest(string? Plugin);
     private sealed record UploadRequest(string? Data);
     private sealed record PathRequest(string? Path);
 

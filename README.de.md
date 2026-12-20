@@ -43,7 +43,8 @@ Get-FileHash .\DeskPanel-Setup-1.10.1.exe -Algorithm SHA256
 | `DeskPanel-1.9.3-x86_64.AppImage` (Linux, aus Release v1.9.3; 1.10.1 folgt später) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
 | `DeskPanel-1.10.1.apk` (Android-App, Deutsch und Englisch) | `5cc77e4d93a47941e90092d5929d1a430fad38c4c88c8496edddbd66a2870e8d` |
 
-Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei aus Release v1.9.3 neben das AppImage legen und
+Version 1.11.0 (Einrichtungsassistent, QR-Kopplung, USB) gibt es als **Vorabversion** auf der
+[Release-Seite](../../releases); die Downloads oben bleiben die stabilen. Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei aus Release v1.9.3 neben das AppImage legen und
 `sha256sum -c SHA256SUMS.txt --ignore-missing` ausführen.
 
 ### Linux
@@ -102,7 +103,7 @@ Ein Ladegerät: Das Panel soll dauerhaft am Strom hängen.
 
 ## Auf dem PC installieren
 
-1. Unter [Releases](../../releases) `DeskPanel-Setup-1.9.3.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
+1. Unter [Releases](../../releases) `DeskPanel-Setup-1.10.1.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
    [Download](#download)).
 2. Installationsort und Optionen wählen: Desktop-Verknüpfung, Startmenü-Eintrag, Start mit Windows, DeskPanel nach der
    Installation starten. Ohne Administratorrechte installiert das Setup in einen Benutzerordner.
@@ -150,7 +151,7 @@ Das Protokoll steht in `%TEMP%\DeskPanel-uninstall.log`.
 4. Fragt die App nach **Geräteadministrator**, erlaube es, wenn sich das Display mit dem PC ausschalten soll. Die App
    nutzt nur „Bildschirm sperren“.
 
-Die APK `DeskPanel-1.9.3.apk` gibt es auch auf der Release-Seite.
+Die APK `DeskPanel-1.10.1.apk` gibt es auch auf der Release-Seite.
 
 ### Handy-Einstellungen
 

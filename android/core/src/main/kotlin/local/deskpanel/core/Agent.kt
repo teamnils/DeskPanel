@@ -94,10 +94,13 @@ class AgentClient(
      * @param device an id of this installation, so the agent can replace this phone's old connection.
      * @param preferred a better way tried first and briefly: the gateway, which on the PC's own hotspot is the PC.
      * Nothing is remembered about it, and a stranger there just fails the login.
+     * @param usb the phone's own address: with a cable and "adb reverse" the PC answers there. Tried first;
+     * without it the connection is refused at once and everything goes on as before.
      */
     data class Target(
         val host: String, val port: Int, val token: String, val last: Address? = null, val device: String = "",
         val preferred: Address? = null,
+        val usb: Address? = null,
     )
 
     data class Tuning(
@@ -228,6 +231,8 @@ class AgentClient(
 
     /** @return true if a connection got as far as being authenticated. */
     private fun session(target: Target, failures: Int): Boolean {
+        val usb = target.usb
+        if (usb != null && attempt(target, usb, tuning.preferredMs, chosen = false)) return true
         val preferred = target.preferred
         if (preferred != null && attempt(target, preferred, tuning.preferredMs, chosen = false)) return true
         val address = address(target, failures) ?: return false
@@ -293,7 +298,9 @@ class AgentClient(
 
     private fun deliver(message: String) {
         try {
-            listener.onMessage(JSONObject(message))
+            val json = JSONObject(message)
+            // The PC saw the cable: connect again, which tries that way first.
+            if (json.optString("type") == "usb") reconnect("a USB cable was plugged in") else listener.onMessage(json)
         } catch (e: org.json.JSONException) {
             // not a message of ours
         } catch (e: Exception) {

@@ -307,6 +307,43 @@ class ReconnectTest {
     }
 
     @Test
+    fun usesTheCableWhenThereIsOneAndWlanOtherwise() {
+        val wlan = freePort()
+        val cable = freePort() // nothing listens: no cable
+        val wlanAgent = startAgent(wlan)
+        closeables += { wlanAgent.stop(0) }
+        val seen = CopyOnWriteArrayList<String>()
+        val remembered = CopyOnWriteArrayList<Int>()
+        val online = java.util.concurrent.Semaphore(0)
+        val listener = object : AgentClient.Listener {
+            override fun onState(state: String) { if (state == "online") online.release() }
+            override fun onMessage(json: JSONObject) { seen += json.optString("type") }
+            override fun onAddress(address: Address) { remembered += address.port }
+        }
+        val client = AgentClient({ AgentClient.Target("127.0.0.1", wlan, token, usb = Address("127.0.0.1", cable)) }, listener, { null })
+        closeables += { client.stop() }
+        val start = System.nanoTime()
+        client.start()
+        assertTrue(online.tryAcquire(5, TimeUnit.SECONDS), "without a cable the Wi-Fi way works")
+        results += "no cable: online over Wi-Fi after ${ms(start)} ms"
+        assertTrue(remembered.last() == wlan)
+
+        val cableAgent = startAgent(cable) // plugged in
+        closeables += { cableAgent.stop(0) }
+        wlanAgent.broadcast("{\"type\":\"usb\"}")
+        assertTrue(online.tryAcquire(10, TimeUnit.SECONDS), "changed over to the cable")
+        assertTrue(cableAgent.connections.size == 1, "connected over the cable")
+        assertTrue("usb" !in seen, "the notice is not passed on")
+        assertTrue(remembered.size == 1, "the cable is not remembered as the PC's address: $remembered")
+
+        val cut = System.nanoTime()
+        cableAgent.stop(0) // unplugged
+        assertTrue(online.tryAcquire(10, TimeUnit.SECONDS), "back on Wi-Fi")
+        results += "cable pulled: online over Wi-Fi after ${ms(cut)} ms"
+        assertTrue(remembered.last() == wlan)
+    }
+
+    @Test
     fun reportsOnlyChangesOfTheState() {
         val port = freePort()
         val watch = Watch()

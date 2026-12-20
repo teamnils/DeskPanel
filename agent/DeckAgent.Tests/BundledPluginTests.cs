@@ -174,7 +174,7 @@ public class BundledPluginTests
                 if (data["jpg"] is not null) pictures++;
             };
             await rig.StartAsync("spiegel", new() { ["source"] = "primary" });
-            await PluginRig.Until(() => rig.Describe()["status"]!.ToString() == "Läuft", "ready");
+            Assert.True((await rig.Plugins.TestAsync("spiegel", default)).Ok);
             const string page = "plugin:spiegel:main";
             // The rate limit of the manager and a busy test run can shift lines between files: read them all.
             string Logged() => string.Concat(Directory.GetFiles(logDir, "*", SearchOption.AllDirectories).Select(f =>
@@ -222,7 +222,7 @@ public class BundledPluginTests
             else notes++;
         };
         await rig.StartAsync("spiegel", new() { ["fps"] = "10" });
-        await PluginRig.Until(() => rig.Describe()["status"]!.ToString() == "Läuft", "ready");
+        Assert.True((await rig.Plugins.TestAsync("spiegel", default)).Ok);
         await Task.Delay(1000);
         Assert.Empty(frames);
 
@@ -284,6 +284,90 @@ public class BundledPluginTests
         var post = JsonNode.Parse(output.Trim())!;
         Assert.Equal("Hallo @everyone", post["content"]!.ToString());
         Assert.Empty((JsonArray)post["allowed_mentions"]!["parse"]!);
+    }
+
+    [Theory]
+    [InlineData("beispiel")]
+    [InlineData("discord")]
+    [InlineData("obs")]
+    [InlineData("spiegel")]
+    [InlineData("spotify")]
+    public void Every_bundled_plugin_has_a_setup_page_in_both_languages(string plugin)
+    {
+        var folder = Path.Combine(PluginRig.Repository(), "plugins", plugin);
+        var (manifest, errors) = DeckAgent.Core.Plugins.Manifest.Load(folder);
+        Assert.Empty(errors);
+        Assert.True(manifest!.Setup is { Test: true, Steps.Count: > 0 });
+        Assert.Equal(manifest.Setup.Steps.Count, JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "plugin.json")))!["setup"]!["steps"]!
+            .AsArray().Count(s => s!["text"]!["de"] is not null && s["text"]!["en"] is not null));
+    }
+
+    [Fact]
+    public async Task Test_connection_says_in_plain_words_what_is_wrong_and_when_it_works()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        await using var obs = await MockObs.StartAsync("geheim-123");
+        await using (var wrong = new PluginRig("obs"))
+        {
+            await wrong.StartAsync("obs", new() { ["password"] = "falsch", ["port"] = obs.Port.ToString() });
+            var (ok, message) = await wrong.Plugins.TestAsync("obs", default);
+            Assert.False(ok);
+            Assert.NotEqual("", message);
+        }
+        await using (var right = new PluginRig("obs"))
+        {
+            await right.StartAsync("obs", new() { ["password"] = "geheim-123", ["port"] = obs.Port.ToString() });
+            await PluginRig.Until(() => right.Describe()["statusOk"]!.GetValue<bool>() && right.Describe()["status"]!.ToString().Contains("OBS"), "connected");
+            Assert.True((await right.Plugins.TestAsync("obs", default)).Ok);
+        }
+        await using var discord = new PluginRig("discord");
+        await discord.StartAsync("discord", []);
+        var missing = await discord.Plugins.TestAsync("discord", default);
+        Assert.False(missing.Ok);
+        Assert.Contains("Anwendungs-ID", missing.Message);
+
+        // The same running plugin, settings changed as on the setup page: never the previous answer.
+        await using (var same = new PluginRig("obs"))
+        {
+            foreach (var (password, expected) in new[] { ("falsch", false), ("geheim-123", true), ("wieder falsch", false) })
+            {
+                await same.StartAsync("obs", new() { ["password"] = password, ["port"] = obs.Port.ToString() });
+                var result = await same.Plugins.TestAsync("obs", default);
+                Assert.True(expected == result.Ok, $"{password}: {result.Message}");
+            }
+        }
+        await using (var mirror = new PluginRig("spiegel"))
+        {
+            await mirror.StartAsync("spiegel", new() { ["window"] = "no window has this title 4711" });
+            var result = await mirror.Plugins.TestAsync("spiegel", default);
+            Assert.False(result.Ok);
+            Assert.Contains("4711", result.Message);
+        }
+        await using (var mirror = new PluginRig("spiegel"))
+        {
+            await mirror.StartAsync("spiegel", new() { ["source"] = "primary" });
+            Assert.True((await mirror.Plugins.TestAsync("spiegel", default)).Ok);
+        }
+        // A mistyped application id is caught before Discord is contacted at all.
+        await using (var typo = new PluginRig("discord"))
+        {
+            await typo.StartAsync("discord", new() { ["clientid"] = "not-a-number" });
+            var result = await typo.Plugins.TestAsync("discord", default);
+            Assert.False(result.Ok);
+            Assert.Contains("Anwendungs-ID", result.Message);
+        }
+        // Spotify has nothing to type in: green only with a media session, else the reason. Read only.
+        await using (var spotify = new PluginRig("spotify"))
+        {
+            await spotify.StartAsync("spotify", new() { ["autoopen"] = "false" });
+            var result = await spotify.Plugins.TestAsync("spotify", default);
+            Assert.True(result.Ok ? result.Message == "Verbunden" : result.Message is "Spotify läuft nicht" or "Windows-Mediensteuerung nicht verfügbar",
+                $"{result.Ok}: {result.Message}");
+        }
+        await using var example = new PluginRig("beispiel");
+        Assert.False((await example.Plugins.TestAsync("beispiel", default)).Ok); // not switched on
+        await example.StartAsync("beispiel", new() { ["name"] = "Welt" });
+        Assert.True((await example.Plugins.TestAsync("beispiel", default)).Ok);
     }
 
     [Fact]

@@ -1,0 +1,22 @@
+# The window of the setup assistant: it only shows the page the agent serves on 127.0.0.1.
+[package]
+name = "deskpanel-setup"
+version = "1.11.0"
+edition = "2021"
+
+[[bin]]
+name = "DeskPanelSetup"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

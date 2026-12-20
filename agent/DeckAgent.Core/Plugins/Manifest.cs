@@ -66,6 +66,24 @@ public sealed class WidgetSpec
     public List<string> Actions { get; set; } = [];
 }
 
+/// <summary>One step of a plugin's guided setup: a text, optionally with a link and a value to copy.</summary>
+public sealed class SetupStep
+{
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Text { get; set; } = "";
+    public string? Link { get; set; }
+    public string? Copy { get; set; }
+}
+
+public sealed class SetupSpec
+{
+    [JsonConverter(typeof(LocalizedTextConverter))] public string Title { get; set; } = "";
+    public List<SetupStep> Steps { get; set; } = [];
+    /// <summary>Keys of settings that are entered on the setup page.</summary>
+    public List<string> Fields { get; set; } = [];
+    /// <summary>The page offers "test connection": the plugin is started and its status is shown.</summary>
+    public bool Test { get; set; }
+}
+
 public sealed partial class Manifest
 {
     public const int CurrentSchema = 1, MaxPageBytes = 256 * 1024;
@@ -80,6 +98,7 @@ public sealed partial class Manifest
     public List<ActionSpec> Actions { get; set; } = [];
     public List<PageSpec> Pages { get; set; } = [];
     public List<WidgetSpec> Widgets { get; set; } = [];
+    public SetupSpec? Setup { get; set; }
 
     [GeneratedRegex("^[a-z0-9-]{1,32}$")] private static partial Regex PluginName();
     [GeneratedRegex("^[A-Za-z0-9_-]{1,40}$")] private static partial Regex Key();
@@ -132,6 +151,7 @@ public sealed partial class Manifest
         if (Settings is null || Actions is null || Pages is null) { errors.Add(Lang.T("\"settings\", \"actions\" und \"pages\" müssen Listen sein.")); return; }
         Fields(Settings, "Einstellung", true, errors);
         CheckWidgets(folder, errors);
+        CheckSetup(errors);
         if (Actions.Count > 50 || Pages.Count > 8) errors.Add(Lang.T("Höchstens 50 Aktionen und 8 Seiten."));
         if (Actions.Any(a => a is null) || Pages.Any(p => p is null)) { errors.Add(Lang.T("Leerer Eintrag in \"actions\" oder \"pages\".")); return; }
         if (Actions.Select(a => a.Id).Distinct().Count() != Actions.Count) errors.Add(Lang.T("Aktions-IDs müssen eindeutig sein."));
@@ -152,6 +172,20 @@ public sealed partial class Manifest
             foreach (var id in p.Actions ?? [])
                 if (!Actions.Any(a => a.Id == id)) errors.Add(Lang.F($"Seite „{p.Id}“: Aktion „{id}“ gibt es nicht."));
         }
+    }
+
+    private void CheckSetup(List<string> errors)
+    {
+        if (Setup is null) return;
+        if (string.IsNullOrWhiteSpace(Setup.Title) || Setup.Title.Length > 60) errors.Add(Lang.T("\"setup.title\" fehlt."));
+        if (Setup.Steps is null || Setup.Steps.Count > 12 || Setup.Steps.Any(s => s is null || string.IsNullOrWhiteSpace(s.Text) || s.Text.Length > 400))
+        { errors.Add(Lang.T("\"setup.steps\": höchstens 12, jeder mit \"text\" bis 400 Zeichen.")); return; }
+        // Only secure web links: the page shows them as something to click.
+        if (Setup.Steps.Any(s => s.Link is { } link && !(Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)))
+            errors.Add(Lang.T("\"setup.steps.link\" muss mit https:// beginnen."));
+        if (Setup.Steps.Any(s => s.Copy?.Length > 200)) errors.Add(Lang.T("\"setup.steps.copy\": höchstens 200 Zeichen."));
+        if (Setup.Fields is null || Setup.Fields.Any(key => Settings.All(f => f?.Key != key)))
+            errors.Add(Lang.T("\"setup.fields\" nennt nur Schlüssel aus \"settings\"."));
     }
 
     private void CheckWidgets(string folder, List<string> errors)

@@ -47,7 +47,8 @@ Get-FileHash .\DeskPanel-Setup-1.10.1.exe -Algorithm SHA256
 | `DeskPanel-1.9.3-x86_64.AppImage` (Linux, from release v1.9.3; 1.10.1 follows later) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
 | `DeskPanel-1.10.1.apk` (Android app, English and German) | `5cc77e4d93a47941e90092d5929d1a430fad38c4c88c8496edddbd66a2870e8d` |
 
-All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download the one from release v1.9.3 next to the AppImage and run
+Version 1.11.0 (setup assistant, QR pairing, USB) is available as a **pre-release** on the
+[releases page](../../releases); the downloads above stay the stable ones. All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download the one from release v1.9.3 next to the AppImage and run
 `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 ### Linux
@@ -137,7 +138,7 @@ the PC. A charger: the panel is meant to stay plugged in.
 
 ## Install on the PC
 
-1. From [Releases](../../releases), download `DeskPanel-Setup-1.9.3.exe` and run it (for the SmartScreen warning see
+1. From [Releases](../../releases), download `DeskPanel-Setup-1.10.1.exe` and run it (for the SmartScreen warning see
    [Download](#download)).
 2. Choose the install folder and the options: desktop shortcut, Start menu entry, start with Windows, start DeskPanel
    after the install. Without administrator rights the setup installs into your user folder.
@@ -187,7 +188,7 @@ The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 4. When the app asks for **device administrator**, allow it if you want the display to switch off when the
    PC is off. The app only uses "lock screen".
 
-You can also download `DeskPanel-1.9.3.apk` from the release page.
+You can also download `DeskPanel-1.10.1.apk` from the release page.
 
 ### Phone settings
 
@@ -209,6 +210,20 @@ aktualisieren** → confirm Android's dialog. Pairing and settings stay. Don't u
 
 **Uninstalling:** switch DeskPanel off under *Device administrators* first, choose your old launcher as home
 app, then uninstall.
+
+## Setup assistant
+
+*From version 1.11.0, which is a pre-release for now.* After a first installation DeskPanel opens a setup assistant (language, PIN, phone pairing by QR code, USB,
+plugins with their own guided pages, sensor check). Later: tray icon → **Run setup again**, or in the editor
+**Setup**. It is a page served on 127.0.0.1 only, shown in a small window (`DeskPanelSetup.exe`, needs WebView2)
+or in the default browser; `DeckAgent.exe --setup-browser` forces the browser.
+
+### USB cable (optional)
+
+Wi-Fi is the normal way. To use a cable as well, tick **USB cable support** in the setup (it downloads
+Google's `adb` from dl.google.com) and switch on **USB debugging** on the phone once: Settings → About phone →
+tap *Build number* seven times → Developer options → USB debugging, then allow this PC when the phone asks.
+USB has been tested against a simulated adb server only, **not yet with a real phone**.
 
 ## Pairing
 

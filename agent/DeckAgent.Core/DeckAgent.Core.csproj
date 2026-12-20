@@ -31,9 +31,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DeckAgent.Tests" />
   </ItemGroup>
-  <PropertyGroup>
-    <!-- One version number for app, agent and setup: the one in the Android build file. -->
-    <Gradle>$(MSBuildThisFileDirectory)../../android/app/build.gradle.kts</Gradle>
-    <Version Condition="Exists('$(Gradle)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Gradle)')), 'versionName\s*=\s*"([^"]+)"').Groups[1].Value)</Version>
-  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+  </ItemGroup>
 </Project>

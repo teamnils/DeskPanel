@@ -2,8 +2,26 @@
   "schema": 1,
   "id": "beispiel",
   "name": { "de": "Beispiel", "en": "Example" },
-  "version": "1.2.0",
+  "version": "1.3.0",
   "icon": "puzzle",
+  "setup": {
+    "title": {
+      "de": "Beispiel-Plugin",
+      "en": "Example plugin"
+    },
+    "steps": [
+      {
+        "text": {
+          "de": "Ein Beispiel zum Abschauen für eigene Plugins. Trage deinen Namen ein und teste.",
+          "en": "An example to copy for your own plugins. Enter your name and test."
+        }
+      }
+    ],
+    "fields": [
+      "name"
+    ],
+    "test": true
+  },
   "run": { "file": "plugin.ps1" },
   "settings": [
     { "key": "name", "type": "text", "label": { "de": "Dein Name", "en": "Your name" }, "default": "Welt" }

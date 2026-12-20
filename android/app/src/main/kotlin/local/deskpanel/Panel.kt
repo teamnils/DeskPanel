@@ -1,5 +1,6 @@
 package local.deskpanel
 
+import local.deskpanel.core.PairLink
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -429,7 +430,8 @@ object Panel {
         if (store.token.isEmpty()) return null
         val last = if (store.lastHost.isNotEmpty() && store.lastPort > 0) Address(store.lastHost, store.lastPort) else null
         val preferred = gateway.takeIf { it.isNotEmpty() }?.let { Address(it, store.agentPort) }
-        return AgentClient.Target(store.agentHost, store.agentPort, store.token, last, store.device, preferred)
+        return AgentClient.Target(store.agentHost, store.agentPort, store.token, last, store.device, preferred,
+            usb = Address("127.0.0.1", store.agentPort))
     }
 
     private val showOffline = Runnable { publish(linkMessage()) }
@@ -659,6 +661,21 @@ object Panel {
     }
 
     /** Exchanges the code shown in the PC editor for the token and the server data. */
+    /** A scanned QR code: the PC's addresses are tried until one answers. */
+    fun pairLink(text: String) {
+        val link = PairLink.parse(text) ?: return publish(message("pairResult").put("ok", false).put("error", "bad_qr"))
+        pairing.execute {
+            var host = link.hosts.first()
+            var result: Pairing.Result = Pairing.Result.Failed("unreachable")
+            for (next in link.hosts) {
+                host = next
+                result = Pairing.pair(Address(next, link.port), link.code)
+                if (result !is Pairing.Result.Failed || result.reason != "unreachable") break
+            }
+            finishPairing(host, link.port, result)
+        }
+    }
+
     fun pair(json: JSONObject) {
         val host = json.optString("host").trim()
         val port = json.optInt("port", 8765)
@@ -666,27 +683,31 @@ object Panel {
         pairing.execute {
             val address = if (host.isNotEmpty()) Address(host, port) else Discovery.find()
             val result = if (address == null) Pairing.Result.Failed("not_found") else Pairing.pair(address, code)
-            val reply = message("pairResult")
-            when (result) {
-                is Pairing.Result.Ok -> {
-                    // A different PC or a new token: what was cached belongs to the old one.
-                    store.config = ""
-                    store.agentHost = host
-                    store.agentPort = port
-                    store.token = result.token
-                    if (result.chefUrl.isNotEmpty()) {
-                        store.chefUrl = result.chefUrl
-                        store.chefToken = result.chefToken
-                    }
-                    unauthorized = false
-                    Log.i(TAG, "paired")
-                    publish(reply.put("ok", true))
-                    applySettings()
+            finishPairing(host, port, result)
+        }
+    }
+
+    private fun finishPairing(host: String, port: Int, result: Pairing.Result) {
+        val reply = message("pairResult")
+        when (result) {
+            is Pairing.Result.Ok -> {
+                // A different PC or a new token: what was cached belongs to the old one.
+                store.config = ""
+                store.agentHost = host
+                store.agentPort = port
+                store.token = result.token
+                if (result.chefUrl.isNotEmpty()) {
+                    store.chefUrl = result.chefUrl
+                    store.chefToken = result.chefToken
                 }
-                is Pairing.Result.Failed -> {
-                    Log.i(TAG, "pairing failed: ${result.reason}")
-                    publish(reply.put("ok", false).put("error", result.reason))
-                }
+                unauthorized = false
+                Log.i(TAG, "paired")
+                publish(reply.put("ok", true))
+                applySettings()
+            }
+            is Pairing.Result.Failed -> {
+                Log.i(TAG, "pairing failed: ${result.reason}")
+                publish(reply.put("ok", false).put("error", result.reason))
             }
         }
     }

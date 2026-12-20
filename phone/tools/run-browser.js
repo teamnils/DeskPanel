@@ -18,6 +18,9 @@ async function main() {
     '--headless', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', `--lang=${process.env.DESKPANEL_TEST_LANG || 'de'}`, '--disable-extensions', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--hide-scrollbars',
+    // The widget sandbox stays in the page's process: touch input sent over CDP does not reach a frame that
+    // Chrome has moved into a process of its own.
+    '--disable-features=IsolateSandboxedIframes',
     '--proxy-server=127.0.0.1:9', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     '--proxy-bypass-list=127.0.0.1', 'about:blank',
   ], { stdio: 'ignore' });

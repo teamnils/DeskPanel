@@ -10,6 +10,7 @@ namespace DeckAgent.Tests;
 public class MirrorPrivacyTests
 {
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
 
     private static (Form Form, Thread Thread) Show(string title, Point at)
     {
@@ -22,7 +23,12 @@ public class MirrorPrivacyTests
                 Text = title, StartPosition = FormStartPosition.Manual, Location = at,
                 Size = new Size(600, 400), BackColor = Color.White, TopMost = true, ShowInTaskbar = false,
             };
-            form.Shown += (_, _) => shown.Set();
+            form.Shown += (_, _) =>
+            {
+                // A test runner is not the foreground program: without this another always-on-top window stays in front.
+                SetWindowPos(form.Handle, new IntPtr(-1) /* topmost */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* no size, move, activation */);
+                shown.Set();
+            };
             Application.Run(form);
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -50,7 +56,7 @@ public class MirrorPrivacyTests
             bool? touch = null;
             rig.Plugins.PageData += (_, data) => { picture = data["jpg"]?.ToString() ?? picture; touch = (bool?)data["touch"]; };
             await rig.StartAsync("spiegel", new() { ["source"] = "auto" });
-            await PluginRig.Until(() => rig.Describe()["status"]!.ToString() == "Läuft", "ready");
+            Assert.True((await rig.Plugins.TestAsync("spiegel", default)).Ok);
             const string page = "plugin:spiegel:main";
             rig.Plugins.PageOpen(page, true);
             await Task.Delay(1500);
