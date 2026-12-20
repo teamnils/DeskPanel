@@ -87,17 +87,17 @@ Source: "setup-deskpanel.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Type: filesandordirs; Name: "{app}\plugins"
 Type: files; Name: "{app}\*.dll"
 Type: files; Name: "{app}\DeckAgent.exe"
+; 1.11 had the window under this name; it is now DeskPanel.exe
+Type: files; Name: "{app}\DeskPanelSetup.exe"
 
 [Icons]
-; admin install: the agent has to start elevated, so shortcuts start the scheduled task
-Name: "{autoprograms}\DeskPanel"; Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""DeskPanel DeckAgent"""; IconFilename: "{app}\DeckAgent.exe"; Tasks: startmenu; Check: IsAdminInstallMode
-Name: "{autodesktop}\DeskPanel"; Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""DeskPanel DeckAgent"""; IconFilename: "{app}\DeckAgent.exe"; Tasks: desktopicon; Check: IsAdminInstallMode
-Name: "{autoprograms}\DeskPanel"; Filename: "{app}\DeckAgent.exe"; Parameters: "--data-dir ""{localappdata}\DeskPanel\data"""; Tasks: startmenu; Check: not IsAdminInstallMode
-Name: "{autodesktop}\DeskPanel"; Filename: "{app}\DeckAgent.exe"; Parameters: "--data-dir ""{localappdata}\DeskPanel\data"""; Tasks: desktopicon; Check: not IsAdminInstallMode
+; The app never runs elevated. It starts the agent itself: with admin rights through the scheduled task.
+Name: "{autoprograms}\DeskPanel"; Filename: "{app}\DeskPanel.exe"; Tasks: startmenu
+Name: "{autodesktop}\DeskPanel"; Filename: "{app}\DeskPanel.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""DeskPanel DeckAgent"""; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent runhidden; Check: IsAdminInstallMode
-Filename: "{app}\DeckAgent.exe"; Parameters: "--data-dir ""{localappdata}\DeskPanel\data"""; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent; Check: not IsAdminInstallMode
+; postinstall entries run as the user who started the setup, not as administrator
+Filename: "{app}\DeskPanel.exe"; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"

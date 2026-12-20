@@ -23,6 +23,8 @@ public static class SetupMarker
 public sealed partial class EditorServer
 {
     public ISetupHost? SetupHost { get; set; }
+    /// <summary>Null where there is no desktop app (Linux).</summary>
+    public NewerVersion? Updates { get; set; }
 
     private void MapSetup(WebApplication app)
     {
@@ -45,6 +47,11 @@ public sealed partial class EditorServer
         {
             SetupMarker.Clear(_store.DataDir);
             return Results.Json(new { });
+        });
+        app.MapGet("/api/update", async (CancellationToken ct) =>
+        {
+            var release = Updates is not null && _store.Current.UpdateCheck ? await Updates.FindAsync(ct) : null;
+            return Results.Json(new { app = Updates is not null, version = release?.Version, url = release?.Url });
         });
         app.MapGet("/api/sensors", () => Results.Json(_server?.SensorReport() ?? []));
         app.MapPost("/api/setup/install-app", async (CancellationToken ct) =>

@@ -55,6 +55,8 @@ if ($Mode -eq 'admin') {
     icacls $data /grant "${users}:RX" /Q | Out-Null
     icacls $plugins /grant "${users}:(OI)(CI)RX" /Q | Out-Null
 }
+# the app reads this to know how the agent is started
+Set-Content -LiteralPath (Join-Path $InstallDir 'install-mode') -Value $Mode -Encoding ASCII
 # USB support: only the three files adb needs, next to the program
 if ($AdbZip -and (Test-Path $AdbZip)) {
     try {

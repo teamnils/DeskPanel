@@ -107,8 +107,8 @@ Ein Ladegerät: Das Panel soll dauerhaft am Strom hängen.
    [Download](#download)).
 2. Installationsort und Optionen wählen: Desktop-Verknüpfung, Startmenü-Eintrag, Start mit Windows, DeskPanel nach der
    Installation starten. Ohne Administratorrechte installiert das Setup in einen Benutzerordner.
-3. Der Agent startet danach bei jeder Anmeldung und zeigt ein Tray-Symbol.
-4. Tray-Symbol → **Editor öffnen**. Eine **PIN** (4–8 Ziffern, für die Kopplung nötig) eingeben und **Speichern**.
+3. Der Agent startet danach bei jeder Anmeldung und zeigt ein Tray-Symbol (ab 2.0.0 das der Desktop-App).
+4. Tray-Symbol → **Öffnen** (bis 1.11: **Editor öffnen**). Eine **PIN** (4–8 Ziffern, für die Kopplung nötig) eingeben und **Speichern**.
 
 Ein Update ist dasselbe Setup noch einmal: Der laufende Agent wird beendet, Konfiguration und eigene Plugins bleiben.
 
@@ -139,7 +139,18 @@ Das Protokoll steht in `%TEMP%\DeskPanel-uninstall.log`.
 |---|---|---|
 | TCP 8765 | Handy-Verbindung, Kopplung, App-Download | lokales Subnetz, nur private Adressen |
 | UDP 8766 | das Handy sucht den PC | lokales Subnetz |
-| TCP 8767 | Editor | nur dieser PC (`127.0.0.1`) |
+| zufälliger TCP-Port | Editor (Linux: 8767) | nur dieser PC (`127.0.0.1`) |
+
+## Desktop-App
+
+*Die Desktop-App kommt mit Version 2.0.0.* `DeskPanel.exe` ist ein Fenster mit Editor, Einstellungen,
+Plugin-Seiten, Diagnose und Einrichtungsassistent, dazu ein Symbol im Infobereich (Öffnen, Status, Agent neu
+starten, Beenden). Ein Browser ist nicht nötig. Der Agent versorgt das Handy auch ohne die App; **Beenden**
+schließt nur die App. Schließen blendet das Fenster aus (im Editor unter **App** abschaltbar). Die App läuft
+nie mit Administratorrechten. Fehlt Microsoft WebView2, sagt DeskPanel das und öffnet sich im Browser.
+
+Einmal täglich fragt der Editor bei GitHub nach einer neueren Version und zeigt einen Link; heruntergeladen
+wird nichts. Unter **App** abschaltbar.
 
 ## Auf dem Handy installieren
 
@@ -287,7 +298,7 @@ Laden funktioniert. Das Kabel ist im fertigen Dock noch nicht verlegt, der Auswu
 ## So funktioniert es
 
 - Der **PC-Agent** (`DeckAgent`) läuft im Tray. Er bedient das Handy per WebSocket auf TCP 8765, beantwortet die Suche auf
-  UDP 8766 und stellt den **Editor** auf `127.0.0.1:8767` bereit (nur dieser PC).
+  UDP 8766 und stellt den **Editor** auf `127.0.0.1` bereit (nur dieser PC).
 - Die **Handy-App** ist ein dünnes WebView, das das Panel zeigt. Sie findet den PC per Suche oder über die eingetragene
   Adresse, koppelt einmal mit einer PIN (siehe [Kopplung](#kopplung)) und sendet danach nur Tastendrücke und empfängt Zustände.
 - Ein Tastendruck läuft auf dem PC: ein Hotkey, ein Programm, ein Befehl oder eine [Plugin](#plugins)-Aktion. Plugins sind

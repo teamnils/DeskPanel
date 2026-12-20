@@ -14,3 +14,5 @@ ol.steps code { user-select: all; background: var(--field); border: 1px solid va
 .bad { color: var(--danger); }
 table { border-collapse: collapse; width: 100%; }
 td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
+/* One thing moves per step: the new content. */
+#body > * { animation: enter .25s var(--ease); }

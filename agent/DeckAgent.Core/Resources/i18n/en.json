@@ -425,5 +425,9 @@
  "Handy verbunden über: {0}": "Phone connected over: {0}",
  "Hotspot jetzt stoppen": "Stop hotspot now",
  "Hotspot jetzt starten": "Start hotspot now",
- "Schaltet …": "Switching …"
+ "Schaltet …": "Switching …",
+  "Beim Schließen im Infobereich weiterlaufen": "Keep running in the notification area when closed",
+  "Einmal täglich nach neuen Versionen suchen": "Look for new versions once a day",
+  "Neue Version {0} verfügbar. ": "New version {0} available. ",
+  "Release-Seite öffnen": "Open the release page"
 }

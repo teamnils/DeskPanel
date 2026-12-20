@@ -823,7 +823,8 @@ function openIcons(pick) {
 /* ---------- start ---------- */
 
 function applyAccent() {
-  document.documentElement.style.setProperty('--accent', config.accent);
+  // The phone's colour belongs to the preview of its grid; the app itself stays orange.
+  $('grid').style.setProperty('--accent', config.accent);
 }
 
 function render() {
@@ -837,6 +838,8 @@ function render() {
   $('chef-token').value = config.chefToken || '';
   $('chef-token').placeholder = config.hasChefToken ? t('gespeichert (leer = behalten)') : t('vom Server');
   $('usb-enabled').checked = config.usb;
+  $('close-to-tray').checked = config.closeToTray;
+  $('update-check').checked = config.updateCheck;
   $('hs-enabled').checked = config.hotspot.enabled;
   $('hs-ssid').value = config.hotspot.ssid;
   $('hs-password').value = config.hotspot.password || '';
@@ -868,6 +871,18 @@ async function watchUsb() {
   setTimeout(watchUsb, 3000);
 }
 $('usb-enabled').addEventListener('change', (e) => { config.usb = e.target.checked; changed(); });
+$('close-to-tray').addEventListener('change', (e) => { config.closeToTray = e.target.checked; changed(); });
+$('update-check').addEventListener('change', (e) => { config.updateCheck = e.target.checked; changed(); });
+
+// Only a note with a link: nothing is downloaded from here.
+async function showUpdate() {
+  const update = await api('/api/update');
+  $('app-settings').hidden = !update.app;
+  if (!update.url) return;
+  $('update').replaceChildren(t`Neue Version ${update.version} verfügbar. `,
+    el('a', { href: update.url, target: '_blank', rel: 'noreferrer' }, t('Release-Seite öffnen')));
+  $('update').hidden = false;
+}
 
 /* ---------- hotspot ---------- */
 
@@ -1009,6 +1024,7 @@ addEventListener('keydown', (e) => {
   await attempt(async () => { useLanguage(await api('/api/language')); });
   await attempt(async () => { iconSet = await (await fetch('/icons.json')).json(); });
   await load();
+  attempt(showUpdate);
   watchHotspot();
   watchUsb();
 })();

@@ -44,7 +44,8 @@ if (-not $InstallDir) {
     if (-not $InstallDir) { $InstallDir = Join-Path $env:ProgramFiles 'DeskPanel' }
 }
 $InstallDir = $InstallDir.TrimEnd('\')
-$dataDirs = @((Join-Path $env:ProgramData 'DeskPanel'), (Join-Path $env:LOCALAPPDATA 'DeskPanel'), (Join-Path $env:APPDATA 'DeskPanel'), (Join-Path $env:LOCALAPPDATA 'de.teamnils.deskpanelsetup'))
+$dataDirs = @((Join-Path $env:ProgramData 'DeskPanel'), (Join-Path $env:LOCALAPPDATA 'DeskPanel'), (Join-Path $env:APPDATA 'DeskPanel'), (Join-Path $env:LOCALAPPDATA 'de.teamnils.deskpanelsetup'),
+    (Join-Path $env:LOCALAPPDATA 'de.teamnils.deskpanel'), (Join-Path $env:APPDATA 'de.teamnils.deskpanel'))
 $programDirs = @($InstallDir, (Join-Path $env:LOCALAPPDATA 'Programs\DeskPanel')) | Select-Object -Unique
 
 # ---- admin rights: needed for Program Files, the scheduled task, firewall rules and ProgramData

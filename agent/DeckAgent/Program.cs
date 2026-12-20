@@ -46,10 +46,18 @@ internal static class Program
         Log.Init(dataDir);
         CrashGuard.Install(args, restarts);
 
+        // For tests: an instance of its own never meets the installed agent. No UI at all with --headless.
+        var instance = Option(args, "--instance") ?? "";
+        if (!AppChannel.ValidInstance(instance)) return 2;
+        var headless = args.Contains("--headless");
+        // The desktop app next to this program. Only a test instance without admin rights may name another one.
+        var appPath = Path.Combine(AppContext.BaseDirectory, "DeskPanel.exe");
+        if (instance.Length > 0 && !Environment.IsPrivilegedProcess && Option(args, "--app-path") is { } testApp) appPath = testApp;
+
         // Only one agent per desktop session, development copies included: two tray icons look alike.
         Mutex single;
         bool first;
-        try { single = new Mutex(true, @"Local\DeskPanel.DeckAgent", out first); }
+        try { single = new Mutex(true, @"Local\DeskPanel.DeckAgent" + AppChannel.Suffix(instance), out first); }
         // The running agent is elevated and this one is not: its lock cannot even be opened.
         catch (UnauthorizedAccessException) { return 0; }
         using var held = single;
@@ -103,31 +111,52 @@ internal static class Program
             using var discovery = new DiscoveryResponder(config.DiscoveryPort, server.Port, loopback);
 
             var editor = new EditorServer(store, new IconStore(dataDir), executor, server.NavigateAsync,
-                () => FilePicker.PickAsync(), server) { SetupHost = new SetupHost(dataDir) };
-            Task.Run(() => editor.StartAsync(config.EditorPort)).GetAwaiter().GetResult();
+                () => FilePicker.PickAsync(), server)
+            {
+                SetupHost = new SetupHost(dataDir),
+                Updates = new NewerVersion(typeof(Program).Assembly.GetName().Version!),
+            };
+            // A random port: the app gets its link over the pipe, a browser from the tray.
+            Task.Run(() => editor.StartAsync(0)).GetAwaiter().GetResult();
             // For automated tests only. An elevated agent never writes a login link to disk.
             if (args.Contains("--write-editor-url") && !Environment.IsPrivilegedProcess)
                 File.WriteAllText(Path.Combine(dataDir, "editor-url.txt"), editor.CreateLoginUrl());
 
             using (new ForegroundWatcher(exe => _ = server.ShowAppAsync(exe)))
             {
-                // The assistant has its own server on a random port, started when it is first needed.
-                EditorServer? assistant = null;
-                string SetupLink()
+                // Quit requests arrive on other threads: they are handed to this one.
+                using var ui = new Control();
+                _ = ui.Handle;
+                var channel = new AppChannel(AppChannel.PipeName(instance), appPath, command => command switch
                 {
-                    if (assistant is null)
+                    "status" => new
                     {
-                        var next = new EditorServer(store, new IconStore(dataDir), executor, server.NavigateAsync,
-                            () => FilePicker.PickAsync(), server) { SetupHost = new SetupHost(dataDir) };
-                        Task.Run(() => next.StartAsync(0)).GetAwaiter().GetResult();
-                        assistant = next;
-                    }
-                    return assistant.CreateLoginUrl(setup: true);
-                }
+                        version = typeof(Program).Assembly.GetName().Version?.ToString(3),
+                        // Changes when the agent restarts: the app then logs its window in again.
+                        port = editor.Port,
+                        phones = server.PhonePaths,
+                        language = Lang.Current,
+                        closeToTray = store.Current.CloseToTray,
+                        setupPending = SetupMarker.Pending(dataDir),
+                    },
+                    "link" => new { url = editor.CreateLoginUrl() },
+                    "setup" => new { url = editor.CreateLoginUrl(setup: true) },
+                    "quit" => Quit(ui),
+                    _ => null,
+                });
                 var browserOnly = args.Contains("--setup-browser");
-                Application.Run(new TrayContext(dataDir, editor, server, SetupLink, browserOnly,
-                    showSetup: browserOnly || (!loopback && SetupMarker.Pending(dataDir))));
-                if (assistant is not null) Task.Run(async () => await assistant.DisposeAsync()).GetAwaiter().GetResult();
+                var pending = !loopback && SetupMarker.Pending(dataDir);
+                // Windows starts the agent; the agent starts the app, never with admin rights.
+                var startApp = !headless && !loopback && !browserOnly && File.Exists(appPath);
+                if (startApp) channel.ExpectApp();
+                if (headless) Application.Run(new ApplicationContext());
+                else
+                {
+                    if (startApp) _ = OpenAppAsync(channel, appPath, pending ? "--setup" : "--minimized");
+                    Application.Run(new TrayContext(dataDir, editor, server, channel, appPath, browserOnly,
+                        showSetup: browserOnly || (pending && !startApp)));
+                }
+                Task.Run(async () => await channel.DisposeAsync()).GetAwaiter().GetResult();
             }
             Task.Run(async () =>
             {
@@ -146,6 +175,20 @@ internal static class Program
             return 1;
         }
     }
+
+    private static object Quit(Control ui)
+    {
+        // Shortly after the answer has gone out.
+        _ = Task.Delay(200).ContinueWith(_ => ui.BeginInvoke(Application.ExitThread));
+        return new { quitting = true };
+    }
+
+    private static Task<bool> OpenAppAsync(AppChannel channel, string appPath, string argument) =>
+        AppChannel.StartWhenExplorerIsThereAsync(() =>
+        {
+            UserLauncher.ShellOpen(appPath, argument);
+            channel.ExpectApp();
+        }, tries: 30, TimeSpan.FromSeconds(2));
 
     private const string AdbServerSwitch = "--adb-server";
 
@@ -176,7 +219,7 @@ internal sealed class TrayContext : ApplicationContext
 {
     private readonly NotifyIcon _icon;
 
-    public TrayContext(string dataDir, EditorServer editor, DeckServer server, Func<string> setupLink, bool browserOnly, bool showSetup)
+    public TrayContext(string dataDir, EditorServer editor, DeckServer server, AppChannel channel, string appPath, bool browserOnly, bool showSetup)
     {
         var menu = new ContextMenuStrip();
         // The browser runs without admin rights; the link logs in once.
@@ -184,11 +227,13 @@ internal sealed class TrayContext : ApplicationContext
         {
             try
             {
-                // The assistant in its own window; in the browser if that is not there (or not wanted).
-                var window = Path.Combine(AppContext.BaseDirectory, "DeskPanelSetup.exe");
-                if (!setup) UserLauncher.ShellOpen(editor.CreateLoginUrl(), null);
-                else if (!browserOnly && File.Exists(window)) UserLauncher.ShellOpen(window, $"\"{setupLink()}\"");
-                else UserLauncher.ShellOpen(setupLink(), null);
+                // In the desktop app; in the browser if that is not there (or not wanted).
+                if (!browserOnly && File.Exists(appPath))
+                {
+                    UserLauncher.ShellOpen(appPath, setup ? "--setup" : null);
+                    BrowserIfTheAppStaysSilent(setup);
+                }
+                else UserLauncher.ShellOpen(editor.CreateLoginUrl(setup), null);
             }
             catch (Exception e)
             {
@@ -196,12 +241,32 @@ internal sealed class TrayContext : ApplicationContext
                 MessageBox.Show(Lang.F($"Editor konnte nicht geöffnet werden:\n{e.Message}"), "DeskPanel");
             }
         }
+        // This menu is only there while the app does not talk to the agent. If starting it does not change
+        // that, the pages open in the browser: nobody is locked out of the editor.
+        void BrowserIfTheAppStaysSilent(bool setup)
+        {
+            var wait = new System.Windows.Forms.Timer { Interval = 8000 };
+            wait.Tick += (_, _) =>
+            {
+                wait.Dispose();
+                if (channel.AppPresent) return;
+                Log.Write("the app did not answer: opening in the browser");
+                try { UserLauncher.ShellOpen(editor.CreateLoginUrl(setup), null); }
+                catch (Exception e) { Log.Write($"could not open the editor: {e.Message}"); }
+            };
+            wait.Start();
+        }
         void OpenEditor() => Open(false);
         var openItem = menu.Items.Add("", null, (_, _) => OpenEditor());
         var setupItem = menu.Items.Add("", null, (_, _) => Open(true));
         // Opened through UserLauncher so the Explorer window is not elevated.
         var logItem = menu.Items.Add("", null, (_, _) => UserLauncher.ShellOpen(Path.Combine(dataDir, "logs"), null));
         var exitItem = menu.Items.Add("", null, (_, _) => ExitThread());
+        // While the app runs, its icon is the only one.
+        var presence = new System.Windows.Forms.Timer { Interval = 2000 };
+        presence.Tick += (_, _) => _icon!.Visible = !channel.AppPresent;
+        presence.Start();
+        _presence = presence;
         // The language can change while the agent runs (editor settings): the menu follows at once.
         void Texts()
         {
@@ -213,7 +278,7 @@ internal sealed class TrayContext : ApplicationContext
         Texts();
         _onLanguage = () => { if (menu.IsHandleCreated) menu.BeginInvoke(Texts); else Texts(); };
         Lang.Changed += _onLanguage;
-        _icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "DeskPanel DeckAgent", ContextMenuStrip = menu, Visible = true };
+        _icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "DeskPanel DeckAgent", ContextMenuStrip = menu, Visible = !channel.AppPresent };
         _icon.DoubleClick += (_, _) => OpenEditor();
         // The tooltip says how the phone is connected. Events come from server threads.
         _ = menu.Handle;
@@ -232,10 +297,12 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     private readonly Action _onLanguage;
+    private readonly System.Windows.Forms.Timer _presence;
 
     protected override void ExitThreadCore()
     {
         Lang.Changed -= _onLanguage;
+        _presence.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
         base.ExitThreadCore();

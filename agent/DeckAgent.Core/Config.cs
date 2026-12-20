@@ -11,6 +11,10 @@ public sealed class DeckConfig
     public int Port { get; set; } = 8765;
     public int DiscoveryPort { get; set; } = 8766;
     public int EditorPort { get; set; } = 8767;
+    /// <summary>Closing the window of the desktop app only hides it.</summary>
+    public bool CloseToTray { get; set; } = true;
+    /// <summary>Ask GitHub once a day whether a newer version exists. Nothing is downloaded.</summary>
+    public bool UpdateCheck { get; set; } = true;
     /// <summary>Counts saves, so a stale editor tab cannot overwrite newer changes.</summary>
     public int Revision { get; set; }
     public string Accent { get; set; } = "#3ddc97";

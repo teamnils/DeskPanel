@@ -16,6 +16,7 @@
     <button id="save" type="button" class="primary" disabled data-i18n>Speichern</button>
   </header>
   <div id="errors" role="alert" hidden></div>
+  <div id="update" role="status" hidden></div>
   <main>
     <nav aria-label="Seiten und Einstellungen" data-i18n-aria-label>
       <h2 data-i18n>Seiten</h2>
@@ -36,6 +37,11 @@
       <p class="hint" data-i18n>Wird beim Koppeln verschlüsselt ans Handy übergeben. http:// nur im privaten Netz; das Token geht dann unverschlüsselt durchs Netz.</p>
       <h2>Plugins</h2>
       <button id="plugins-open" type="button" data-i18n>Plugins verwalten</button>
+      <div id="app-settings" hidden>
+        <h2>App</h2>
+        <label class="check"><input id="close-to-tray" type="checkbox"> <span data-i18n>Beim Schließen im Infobereich weiterlaufen</span></label>
+        <label class="check"><input id="update-check" type="checkbox"> <span data-i18n>Einmal täglich nach neuen Versionen suchen</span></label>
+      </div>
       <h2>USB</h2>
       <label class="check"><input id="usb-enabled" type="checkbox"> <span data-i18n>Per USB-Kabel verbinden, wenn möglich</span></label>
       <p id="usb-status" role="status" aria-live="polite"></p>

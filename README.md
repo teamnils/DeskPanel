@@ -142,8 +142,8 @@ the PC. A charger: the panel is meant to stay plugged in.
    [Download](#download)).
 2. Choose the install folder and the options: desktop shortcut, Start menu entry, start with Windows, start DeskPanel
    after the install. Without administrator rights the setup installs into your user folder.
-3. The agent now starts at every logon and shows a tray icon.
-4. Tray icon → **Editor öffnen** (open editor). Enter a **PIN** (4–8 digits, required for pairing) and
+3. The agent now starts at every logon and shows a tray icon (from 2.0.0 it is the icon of the desktop app).
+4. Tray icon → **Open** (up to 1.11: **Editor öffnen**, open editor). Enter a **PIN** (4–8 digits, required for pairing) and
    **Speichern** (save).
 
 To update later, run the newer setup. It stops the running agent; your configuration and your own plugins stay.
@@ -175,7 +175,7 @@ The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 |---|---|---|
 | TCP 8765 | phone connection, pairing, app download | local subnet, private addresses only |
 | UDP 8766 | the phone searches for the PC | local subnet |
-| TCP 8767 | editor | this PC only (`127.0.0.1`) |
+| random TCP port | editor (Linux: 8767) | this PC only (`127.0.0.1`) |
 
 ## Install on the phone
 
@@ -211,12 +211,19 @@ aktualisieren** → confirm Android's dialog. Pairing and settings stay. Don't u
 **Uninstalling:** switch DeskPanel off under *Device administrators* first, choose your old launcher as home
 app, then uninstall.
 
-## Setup assistant
+## Desktop app and setup assistant
 
-*From version 1.11.0, which is a pre-release for now.* After a first installation DeskPanel opens a setup assistant (language, PIN, phone pairing by QR code, USB,
-plugins with their own guided pages, sensor check). Later: tray icon → **Run setup again**, or in the editor
-**Setup**. It is a page served on 127.0.0.1 only, shown in a small window (`DeskPanelSetup.exe`, needs WebView2)
-or in the default browser; `DeckAgent.exe --setup-browser` forces the browser.
+*The desktop app comes with version 2.0.0.* `DeskPanel.exe` is one window with the editor, settings, plugin
+pages, diagnostics and the setup assistant, plus a tray icon (open, status, restart agent, quit). It needs no
+browser. The agent keeps serving the phone without it; **Quit** closes the app only. Closing the window hides
+it (can be switched off under **App** in the editor). The app never runs with administrator rights.
+
+After a first installation the setup assistant opens (language, PIN, phone pairing by QR code, USB, plugins with
+their own guided pages, sensor check). Later: the editor's **Setup** link. If Microsoft WebView2 is missing,
+DeskPanel says so and opens in the default browser; `DeckAgent.exe --setup-browser` forces the browser.
+
+Once a day the editor asks GitHub whether a newer version exists and shows a link; nothing is downloaded. This
+can be switched off under **App**.
 
 ### USB cable (optional)
 
@@ -339,7 +346,7 @@ works. The cable is not yet mounted in the final dock, and the push-out button i
 ## How it works
 
 - The **PC agent** (`DeckAgent`) runs in the tray. It serves the phone over WebSocket on TCP 8765, answers
-  discovery on UDP 8766, and serves the **editor** on `127.0.0.1:8767` (this PC only).
+  discovery on UDP 8766, and serves the **editor** on `127.0.0.1` (this PC only).
 - The **phone app** is a thin WebView that shows the panel. It finds the PC by discovery or by the address you
   enter, pairs once with a PIN (see [Pairing](#pairing)), and then only sends button presses and receives state.
 - A button press runs on the PC: a hotkey, a program, a command, or a [plugin](#plugins) action. Plugins are
