@@ -39,7 +39,7 @@
   .side { color: #8e8e93; }
   .side.on { color: var(--accent,#F29537); }
   #pp { width: 14vw; height: 14vw; background: var(--accent,#F29537); color: #000; }
-  #pp:active { background: #169c46; }
+  #pp:active { filter: brightness(0.8); }
   #pp svg { width: 7.6vw; height: 7.6vw; }
   #one { position: absolute; right: 0; top: -0.4vw; font-size: 3.6vw; font-weight: 700; display: none;
     background: #000; padding: 0 0.6vw; border-radius: 1vw; line-height: 1.15; }
@@ -115,6 +115,9 @@
 </div>
 <script>
 (function () {
+  // The plugin sends its language (d.lang); until the first data arrives the phone's language is used.
+  var german = /^de/i.test(navigator.language || '');
+  var tx = function (de, en) { return german ? de : en; };
   var PLAY = 'M8 5v14l11-7z';
   var PAUSE = 'M7 5h3.6v14H7zM13.4 5H17v14h-3.4z';
   var st = { pos: 0, dur: 0, playing: false, t0: Date.now() };
@@ -136,6 +139,8 @@
     el('rest').textContent = st.dur > 0 ? '-' + fmt(st.dur - p) : '0:00';
   }
   setInterval(render, 250);
+  el('status').textContent = tx('PAUSIERT', 'PAUSED');
+  el('hint').textContent = tx('Warte auf Daten …', 'Waiting for data …');
 
   var btns = document.querySelectorAll('.b');
   for (var i = 0; i < btns.length; i++) {
@@ -169,16 +174,17 @@
 
   DeskPlugin.onData(function (d) { if (d && d.accent) document.documentElement.style.setProperty('--accent', d.accent);
     if (!d) return;
+    if (d.lang) german = d.lang === 'de';
     setShortcuts(d.shortcuts);
 
     if (!d.ok) {
-      el('hint').textContent = d.hint ? String(d.hint) : 'Keine Daten';
+      el('hint').textContent = d.hint ? String(d.hint) : tx('Keine Daten', 'No data');
       el('hint').style.display = 'flex';
       return;
     }
     el('hint').style.display = 'none';
 
-    el('title').textContent = d.title ? String(d.title) : 'Unbekannter Titel';
+    el('title').textContent = d.title ? String(d.title) : tx('Unbekannter Titel', 'Unknown title');
     el('artist').textContent = d.artist ? String(d.artist) : ' ';
 
     if (typeof d.cover === 'string') {
@@ -193,7 +199,7 @@
     st.t0 = Date.now();
     render();
 
-    el('status').textContent = st.playing ? 'SPIELT GERADE' : 'PAUSIERT';
+    el('status').textContent = st.playing ? tx('SPIELT GERADE', 'NOW PLAYING') : tx('PAUSIERT', 'PAUSED');
     el('status').className = 't' + (st.playing ? '' : ' paused');
     el('ppIcon').setAttribute('d', st.playing ? PAUSE : PLAY);
     el('shuffle').className = 'b side' + (d.shuffle ? ' on' : '');

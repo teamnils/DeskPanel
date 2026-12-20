@@ -6,6 +6,8 @@ $stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8
 $stdout = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $utf8)
 $stdout.AutoFlush = $true
 function Send($message) { $stdout.WriteLine((ConvertTo-Json $message -Compress -Depth 8)) }
+$script:german = $env:DESKPANEL_LANG -eq 'de'
+function T([string]$de, [string]$en) { if ($script:german) { $de } else { $en } }
 
 # ---------------------------------------------------------------- keyboard helper
 Add-Type -TypeDefinition @'
@@ -94,16 +96,16 @@ $script:coverNote = ''
 # Returns a data: URL (200x200 JPEG) or '' (reason in $script:coverNote).
 function Get-Cover($props) {
     $script:coverNote = ''
-    if ($null -eq $props -or $null -eq $props.Thumbnail) { $script:coverNote = 'kein Thumbnail (noch nicht bereit)'; return '' }
+    if ($null -eq $props -or $null -eq $props.Thumbnail) { $script:coverNote = (T 'kein Thumbnail (noch nicht bereit)' 'no thumbnail (not ready yet)'); return '' }
     $ras = $null; $src = $null; $buf = $null; $img = $null; $bmp = $null; $g = $null; $out = $null
     try {
         $ras = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]) 3000
-        if ($null -eq $ras) { $script:coverNote = 'Thumbnail-Stream Zeitüberschreitung'; return '' }
-        if ($ras.Size -eq 0) { $script:coverNote = 'Thumbnail-Stream leer'; return '' }
+        if ($null -eq $ras) { $script:coverNote = (T 'Thumbnail-Stream Zeitüberschreitung' 'thumbnail stream timed out'); return '' }
+        if ($ras.Size -eq 0) { $script:coverNote = (T 'Thumbnail-Stream leer' 'thumbnail stream is empty'); return '' }
         $src = $script:asStreamForRead.Invoke($null, @($ras))
         $buf = New-Object System.IO.MemoryStream
         $src.CopyTo($buf)
-        if ($buf.Length -eq 0) { $script:coverNote = 'Thumbnail leer gelesen'; return '' }
+        if ($buf.Length -eq 0) { $script:coverNote = (T 'Thumbnail leer gelesen' 'thumbnail read as empty'); return '' }
         $buf.Position = 0
         $img = [System.Drawing.Image]::FromStream($buf)
         $side = [int][Math]::Min($img.Width, $img.Height)
@@ -127,10 +129,10 @@ function Get-Cover($props) {
             $mime = 'image/png'
         }
         $bytes = $out.ToArray()
-        if ($bytes.Length -gt 40000) { $script:coverNote = 'Cover zu groß'; return '' }
+        if ($bytes.Length -gt 40000) { $script:coverNote = (T 'Cover zu groß' 'cover too large'); return '' }
         return "data:$mime;base64," + [Convert]::ToBase64String($bytes)
     }
-    catch { $script:coverNote = 'Fehler: ' + $_.Exception.Message; return '' }
+    catch { $script:coverNote = (T 'Fehler: ' 'Error: ') + $_.Exception.Message; return '' }
     finally {
         foreach ($d in @($g, $bmp, $img, $buf, $src, $out)) { if ($null -ne $d) { try { $d.Dispose() } catch { } } }
         if ($null -ne $ras) { try { $ras.Dispose() } catch { } }
@@ -156,11 +158,11 @@ $script:wasPlaying = $null # null until the first reading, so a restart does not
 function Read-Player {
     $st = @{ ok = $false; hint = ''; title = ''; artist = ''; album = ''; playing = $false
         pos = 0; dur = 0; shuffle = $false; repeat = 'none' }
-    if ($script:winrtError) { $st.hint = 'Windows-Mediensteuerung nicht verfügbar'; return $st }
+    if ($script:winrtError) { $st.hint = (T 'Windows-Mediensteuerung nicht verfügbar' 'Windows media controls not available'); return $st }
     try {
         $s = Get-Session
         if ($null -eq $s) {
-            if ($script:source -eq 'any') { $st.hint = 'Keine Medien-App aktiv' } else { $st.hint = 'Spotify läuft nicht' }
+            if ($script:source -eq 'any') { $st.hint = (T 'Keine Medien-App aktiv' 'No media app active') } else { $st.hint = (T 'Spotify läuft nicht' 'Spotify is not running') }
             $script:trackKey = ''; $script:cover = ''
             return $st
         }
@@ -196,16 +198,16 @@ function Read-Player {
         if ($script:cover -eq '' -and $script:coverTries -lt 20 -and $null -ne $props) {
             $script:coverTries++
             $script:cover = Get-Cover $props
-            if ($script:cover -ne '') { Send @{ type = 'log'; message = 'Cover geladen' } }
+            if ($script:cover -ne '') { Send @{ type = 'log'; message = (T 'Cover geladen' 'cover loaded') } }
             elseif ($script:coverTries -eq 3 -or $script:coverTries -eq 20) {
-                Send @{ type = 'log'; message = "Kein Cover (Versuch $($script:coverTries)): $($script:coverNote)" }
+                Send @{ type = 'log'; message = (T "Kein Cover (Versuch $($script:coverTries)): $($script:coverNote)" "No cover (try $($script:coverTries)): $($script:coverNote)") }
             }
         }
     }
     catch {
         $st.ok = $false
-        $st.hint = 'Keine Verbindung zur Mediensteuerung'
-        Send @{ type = 'log'; message = "Lesefehler: $($_.Exception.Message)" }
+        $st.hint = (T 'Keine Verbindung zur Mediensteuerung' 'No connection to the media controls')
+        Send @{ type = 'log'; message = (T "Lesefehler: $($_.Exception.Message)" "Read error: $($_.Exception.Message)") }
     }
     return $st
 }
@@ -230,22 +232,22 @@ function Update-All {
         $script:wasPlaying = $st.playing
     }
     else { $script:wasPlaying = $false }
-    if ($script:winrtError) { Send-Status $false 'Windows-Mediensteuerung nicht verfügbar' }
+    if ($script:winrtError) { Send-Status $false (T 'Windows-Mediensteuerung nicht verfügbar' 'Windows media controls not available') }
     elseif ($script:comboError) { Send-Status $false $script:comboError }
-    elseif ($st.ok) { Send-Status $true 'Verbunden' }
+    elseif ($st.ok) { Send-Status $true (T 'Verbunden' 'Connected') }
     else { Send-Status $false $st.hint }   # nothing to control: the setup test must not say "connected"
 
     foreach ($b in @($script:buttons.Keys)) {
         $a = $script:buttons[$b]
         $text = $null
         if ($a -eq 'playpause') {
-            if (-not $st.ok) { $text = 'Aus' } elseif ($st.playing) { $text = 'Läuft' } else { $text = 'Pausiert' }
+            if (-not $st.ok) { $text = (T 'Aus' 'Off') } elseif ($st.playing) { $text = (T 'Läuft' 'Playing') } else { $text = (T 'Pausiert' 'Paused') }
         }
         elseif ($a -eq 'shuffle') {
-            if ($st.shuffle) { $text = 'Zufall an' } else { $text = 'Zufall aus' }
+            if ($st.shuffle) { $text = (T 'Zufall an' 'Shuffle on') } else { $text = (T 'Zufall aus' 'Shuffle off') }
         }
         elseif ($a -eq 'repeat') {
-            if ($st.repeat -eq 'list') { $text = 'Wdh. Liste' } elseif ($st.repeat -eq 'track') { $text = 'Wdh. Titel' } else { $text = 'Wdh. aus' }
+            if ($st.repeat -eq 'list') { $text = (T 'Wdh. Liste' 'Repeat all') } elseif ($st.repeat -eq 'track') { $text = (T 'Wdh. Titel' 'Repeat one') } else { $text = (T 'Wdh. aus' 'Repeat off') }
         }
         if ($null -ne $text -and $script:lastState[$b] -ne $text) {
             $script:lastState[$b] = $text
@@ -278,6 +280,7 @@ function Send-Views($st) {
 
         $data = $st.Clone()
         $data.shortcuts = @($shortcuts.ToArray())
+        $data.lang = $env:DESKPANEL_LANG
         if ($newCover) { $data.cover = $script:cover }
         Send @{ type = 'data'; page = $id; data = $data }
         $view.full = $false; $view.cover = $script:cover; $view.state = $state
@@ -287,10 +290,10 @@ function Send-Views($st) {
 }
 
 function Invoke-PlayerAction([string]$name) {
-    # Returns '' on success, otherwise a German error message.
+    # Returns '' on success, otherwise an error message.
     if ($name -match '^sc([1-6])$') {
         $c = $script:combos[$name]
-        if ($null -eq $c -or $c.Length -eq 0) { return "Shortcut $($Matches[1]) ist nicht eingerichtet" }
+        if ($null -eq $c -or $c.Length -eq 0) { return (T "Shortcut $($Matches[1]) ist nicht eingerichtet" "Shortcut $($Matches[1]) is not set up") }
         [DpKeys]::Combo($c)
         return ''
     }
@@ -298,10 +301,10 @@ function Invoke-PlayerAction([string]$name) {
     if ($name -eq 'voldown') { [DpKeys]::Combo([byte[]]@(0xAE)); return '' }
     if ($name -eq 'mute') { [DpKeys]::Combo([byte[]]@(0xAD)); return '' }
 
-    if ($script:winrtError) { return 'Windows-Mediensteuerung nicht verfügbar' }
+    if ($script:winrtError) { return (T 'Windows-Mediensteuerung nicht verfügbar' 'Windows media controls not available') }
     $s = Get-Session
     if ($null -eq $s) {
-        if ($script:source -eq 'any') { return 'Keine Medien-App aktiv' } else { return 'Spotify läuft nicht' }
+        if ($script:source -eq 'any') { return (T 'Keine Medien-App aktiv' 'No media app active') } else { return (T 'Spotify läuft nicht' 'Spotify is not running') }
     }
     $op = $null
     if ($name -eq 'playpause') { $op = $s.TryTogglePlayPauseAsync() }
@@ -318,12 +321,12 @@ function Invoke-PlayerAction([string]$name) {
         $nextMode = 'List'
         if ($cur -eq 'list') { $nextMode = 'Track' } elseif ($cur -eq 'track') { $nextMode = 'None' }
         try { $op = $s.TryChangeAutoRepeatModeAsync([Windows.Media.MediaPlaybackAutoRepeatMode]$nextMode) }
-        catch { return 'Wiederholen wird nicht unterstützt' }
+        catch { return (T 'Wiederholen wird nicht unterstützt' 'Repeat is not supported') }
     }
-    else { return 'Unbekannte Aktion' }
+    else { return (T 'Unbekannte Aktion' 'Unknown action') }
 
     $ok = Await $op ([bool]) 3000
-    if ($ok -ne $true) { return 'Die App hat den Befehl nicht angenommen' }
+    if ($ok -ne $true) { return (T 'Die App hat den Befehl nicht angenommen' 'The app did not accept the command') }
     return ''
 }
 
@@ -350,7 +353,7 @@ while ($true) {
                             $nameText = ([string]$set.("sc$($i)_name")).Trim()
                             $c = Parse-Combo $keysText
                             if ($null -eq $c) {
-                                if (-not $script:comboError) { $script:comboError = "Shortcut ${i}: Tasten ""$keysText"" nicht erkannt" }
+                                if (-not $script:comboError) { $script:comboError = (T "Shortcut ${i}: Tasten ""$keysText"" nicht erkannt" "Shortcut ${i}: keys ""$keysText"" not recognised") }
                                 continue
                             }
                             $script:combos["sc$i"] = $c
@@ -374,7 +377,7 @@ while ($true) {
                     $nextPoll = 0
                 }
                 'permissions' { $script:allow = @($m.allow | ForEach-Object { [string]$_ }) }
-                'denied' { Send @{ type = 'log'; message = "abgelehnt: $($m.command) ($($m.reason))" } }
+                'denied' { Send @{ type = 'log'; message = (T "abgelehnt: $($m.command) ($($m.reason))" "denied: $($m.command) ($($m.reason))") } }
                 'page' {
                     $view = [string]$m.page
                     if ($view -ne '') {
@@ -389,20 +392,20 @@ while ($true) {
                     }
                 }
                 'action' {
-                    $err = 'Fehler'
+                    $err = (T 'Fehler' 'Error')
                     try { $err = Invoke-PlayerAction ([string]$m.action) }
-                    catch { $err = 'Fehler: ' + $_.Exception.Message }
+                    catch { $err = (T 'Fehler: ' 'Error: ') + $_.Exception.Message }
                     if ($err -eq '') { Send @{ type = 'result'; id = $m.id; ok = $true } }
                     else { Send @{ type = 'result'; id = $m.id; ok = $false; error = $err } }
                     $nextPoll = $clock.ElapsedMilliseconds + 300   # let the app update, then refresh
                 }
             }
         }
-        catch { Send @{ type = 'log'; message = "Fehler: $($_.Exception.Message)" } }
+        catch { Send @{ type = 'log'; message = (T "Fehler: $($_.Exception.Message)" "Error: $($_.Exception.Message)") } }
         $pending = $stdin.ReadLineAsync()
     }
     if ($inited -and $clock.ElapsedMilliseconds -ge $nextPoll) {
-        try { Update-All } catch { Send @{ type = 'log'; message = "Fehler: $($_.Exception.Message)" } }
+        try { Update-All } catch { Send @{ type = 'log'; message = (T "Fehler: $($_.Exception.Message)" "Error: $($_.Exception.Message)") } }
         if ($script:open.Count -gt 0) { $nextPoll = $clock.ElapsedMilliseconds + 1000 }
         else { $nextPoll = $clock.ElapsedMilliseconds + 2000 }
     }

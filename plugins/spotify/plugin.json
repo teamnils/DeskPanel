@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "spotify",
   "name": "Spotify",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "icon": "music",
   "setup": {
     "title": {
@@ -33,36 +33,36 @@
     {
       "key": "quelle",
       "type": "select",
-      "label": "Welche App steuern",
+      "label": { "de": "Welche App steuern", "en": "Which app to control" },
       "default": "spotify",
       "options": [
-        { "value": "spotify", "label": "Nur Spotify" },
-        { "value": "any", "label": "Aktuelle Medien-App (Windows)" }
+        { "value": "spotify", "label": { "de": "Nur Spotify", "en": "Spotify only" } },
+        { "value": "any", "label": { "de": "Aktuelle Medien-App (Windows)", "en": "Current media app (Windows)" } }
       ]
     },
-    { "key": "autoopen", "type": "bool", "label": "Player automatisch zeigen, wenn Musik startet (Berechtigung: Seiten)", "default": true },
+    { "key": "autoopen", "type": "bool", "label": { "de": "Player automatisch zeigen, wenn Musik startet (Berechtigung: Seiten)", "en": "Show the player when music starts (permission: pages)" }, "default": true },
     { "key": "sc1_name", "type": "text", "label": "Shortcut 1: Name" },
-    { "key": "sc1_keys", "type": "text", "label": "Shortcut 1: Tasten (z. B. Strg+Shift+M)" },
+    { "key": "sc1_keys", "type": "text", "label": { "de": "Shortcut 1: Tasten (z. B. Strg+Shift+M)", "en": "Shortcut 1: keys (e.g. Ctrl+Shift+M)" } },
     { "key": "sc2_name", "type": "text", "label": "Shortcut 2: Name" },
-    { "key": "sc2_keys", "type": "text", "label": "Shortcut 2: Tasten" },
+    { "key": "sc2_keys", "type": "text", "label": { "de": "Shortcut 2: Tasten", "en": "Shortcut 2: keys" } },
     { "key": "sc3_name", "type": "text", "label": "Shortcut 3: Name" },
-    { "key": "sc3_keys", "type": "text", "label": "Shortcut 3: Tasten" },
+    { "key": "sc3_keys", "type": "text", "label": { "de": "Shortcut 3: Tasten", "en": "Shortcut 3: keys" } },
     { "key": "sc4_name", "type": "text", "label": "Shortcut 4: Name" },
-    { "key": "sc4_keys", "type": "text", "label": "Shortcut 4: Tasten" },
+    { "key": "sc4_keys", "type": "text", "label": { "de": "Shortcut 4: Tasten", "en": "Shortcut 4: keys" } },
     { "key": "sc5_name", "type": "text", "label": "Shortcut 5: Name" },
-    { "key": "sc5_keys", "type": "text", "label": "Shortcut 5: Tasten" },
+    { "key": "sc5_keys", "type": "text", "label": { "de": "Shortcut 5: Tasten", "en": "Shortcut 5: keys" } },
     { "key": "sc6_name", "type": "text", "label": "Shortcut 6: Name" },
-    { "key": "sc6_keys", "type": "text", "label": "Shortcut 6: Tasten" }
+    { "key": "sc6_keys", "type": "text", "label": { "de": "Shortcut 6: Tasten", "en": "Shortcut 6: keys" } }
   ],
   "actions": [
     { "id": "playpause", "name": "Play / Pause", "icon": "play", "state": true },
-    { "id": "next", "name": "Nächster Titel", "icon": "skip-forward" },
-    { "id": "prev", "name": "Vorheriger Titel", "icon": "skip-back" },
-    { "id": "shuffle", "name": "Zufallswiedergabe", "icon": "shuffle", "state": true },
-    { "id": "repeat", "name": "Wiederholen", "icon": "repeat", "state": true },
-    { "id": "volup", "name": "Lauter (System)", "icon": "volume-2" },
-    { "id": "voldown", "name": "Leiser (System)", "icon": "volume-1" },
-    { "id": "mute", "name": "Stumm (System)", "icon": "volume-x" },
+    { "id": "next", "name": { "de": "Nächster Titel", "en": "Next track" }, "icon": "skip-forward" },
+    { "id": "prev", "name": { "de": "Vorheriger Titel", "en": "Previous track" }, "icon": "skip-back" },
+    { "id": "shuffle", "name": { "de": "Zufallswiedergabe", "en": "Shuffle" }, "icon": "shuffle", "state": true },
+    { "id": "repeat", "name": { "de": "Wiederholen", "en": "Repeat" }, "icon": "repeat", "state": true },
+    { "id": "volup", "name": { "de": "Lauter (System)", "en": "Volume up (system)" }, "icon": "volume-2" },
+    { "id": "voldown", "name": { "de": "Leiser (System)", "en": "Volume down (system)" }, "icon": "volume-1" },
+    { "id": "mute", "name": { "de": "Stumm (System)", "en": "Mute (system)" }, "icon": "volume-x" },
     { "id": "sc1", "name": "Shortcut 1", "icon": "keyboard" },
     { "id": "sc2", "name": "Shortcut 2", "icon": "keyboard" },
     { "id": "sc3", "name": "Shortcut 3", "icon": "keyboard" },
@@ -73,7 +73,7 @@
   "pages": [
     {
       "id": "player",
-      "name": "Spotify-Player",
+      "name": { "de": "Spotify-Player", "en": "Spotify player" },
       "file": "page.html",
       "actions": ["playpause", "next", "prev", "shuffle", "repeat", "volup", "voldown", "mute",
                   "sc1", "sc2", "sc3", "sc4", "sc5", "sc6"]
@@ -82,7 +82,7 @@
   "widgets": [
     {
       "id": "now",
-      "name": "Spotify-Player (Widget)",
+      "name": { "de": "Spotify-Player (Widget)", "en": "Spotify player (widget)" },
       "file": "widget.html",
       "w": 4,
       "h": 2,

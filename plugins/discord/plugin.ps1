@@ -309,7 +309,7 @@ function Send-Page {
         if (-not (Test-ClientId)) { $hint = Get-ClientIdHint }
         elseif ($null -eq $script:pipe) { $hint = T 'Discord läuft nicht' 'Discord is not running' }
         else { $hint = T 'In Discord auf Autorisieren klicken' 'Click Authorize in Discord' }
-        Send @{ type = 'data'; page = 'call'; data = @{ ok = $false; hint = $hint } }
+        Send @{ type = 'data'; page = 'call'; data = @{ ok = $false; hint = $hint; lang = $env:DESKPANEL_LANG } }
         return
     }
     $list = New-Object System.Collections.ArrayList
@@ -322,7 +322,7 @@ function Send-Page {
         $null = $list.Add(@{ id = $id; name = $u.name; mute = $u.mute; deaf = $u.deaf; speaking = $u.speaking; color = (Get-Color $id) })
     }
     Send @{ type = 'data'; page = 'call'; data = @{
-            ok = $true; inCall = [bool]$script:channelId; channel = $script:channelName
+            ok = $true; lang = $env:DESKPANEL_LANG; inCall = [bool]$script:channelId; channel = $script:channelName
             users = @($list.ToArray()); more = ($ids.Count - $list.Count)
             mute = (Get-Active 'mute'); deaf = $script:deaf; video = $script:video; screen = $script:screen
         }

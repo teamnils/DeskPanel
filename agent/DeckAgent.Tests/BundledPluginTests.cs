@@ -387,6 +387,32 @@ public class BundledPluginTests
     }
 
     [Fact]
+    public async Task Bundled_plugins_follow_a_language_change()
+    {
+        try
+        {
+            await using var spotify = new PluginRig("spotify");
+            await spotify.StartAsync("spotify", new() { ["autoopen"] = "false" });
+            var german = await spotify.Plugins.TestAsync("spotify", default);
+            // Every name and label the editor shows, without JSON escaping in between.
+            string Shown() => string.Join("\n", spotify.Describe()["actions"]!.AsArray().Select(a => (string)a!["name"]!)
+                .Concat(spotify.Describe()["settings"]!.AsArray().Select(f => (string)f!["label"]!)));
+            Assert.Contains("Nächster Titel", Shown());
+
+            Lang.Force("en");
+            await spotify.Plugins.ReloadAsync(); // what the editor does after a language change
+            var english = await spotify.Plugins.TestAsync("spotify", default);
+            var described = Shown();
+            Assert.Contains("Next track", described);
+            Assert.DoesNotContain("Nächster Titel", described);
+            Assert.DoesNotContain("Tasten", described);
+            Assert.True(english.Ok ? english.Message == "Connected"
+                : english.Message is "Spotify is not running" or "Windows media controls not available", $"{german.Message} / {english.Message}");
+        }
+        finally { Lang.Force("de"); }
+    }
+
+    [Fact]
     public async Task Obs_logs_in_switches_toggles_and_shows_live_state()
     {
         await using var obs = await MockObs.StartAsync("geheim-123");

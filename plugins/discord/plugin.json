@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "discord",
   "name": "Discord",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "icon": "headphones",
   "setup": {
     "title": {
@@ -71,6 +71,6 @@
       "fields": [ { "key": "text", "type": "text", "label": { "de": "Nachricht", "en": "Message" } } ] }
   ],
   "pages": [
-    { "id": "call", "name": "Discord-Call", "file": "page.html", "actions": [ "mute", "deafen", "video", "screen", "leave" ] }
+    { "id": "call", "name": { "de": "Discord-Call", "en": "Discord call" }, "file": "page.html", "actions": [ "mute", "deafen", "video", "screen", "leave" ] }
   ]
 }

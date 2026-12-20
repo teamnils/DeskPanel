@@ -89,6 +89,14 @@
   var moreTile = null;
 
   function el(id) { return document.getElementById(id); }
+  // The plugin sends its language (d.lang); until the first data arrives the phone's language is used.
+  var german = /^de/i.test(navigator.language || '');
+  var tx = function (de, en) { return german ? de : en; };
+  function labels() {
+    el('empty').textContent = tx('Du bist in keinem Call', 'You are not in a call');
+  }
+  labels();
+  el('hint').textContent = tx('Warte auf Daten …', 'Waiting for data …');
   function icon(name, cls) {
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('fill', 'none');
@@ -209,13 +217,14 @@
 
   DeskPlugin.onData(function (d) {
     if (!d) return;
+    if (d.lang) { german = d.lang === 'de'; labels(); }
     if (d.avatar) {
       avatars[String(d.avatar.id)] = String(d.avatar.src).indexOf('data:image/') === 0 ? d.avatar.src : '';
       if (tiles[d.avatar.id]) setAvatar(tiles[d.avatar.id], String(d.avatar.id));
       return;
     }
     if (!d.ok) {
-      el('hint').textContent = d.hint ? String(d.hint) : 'Keine Daten';
+      el('hint').textContent = d.hint ? String(d.hint) : tx('Keine Daten', 'No data');
       el('hint').style.display = 'flex';
       return;
     }

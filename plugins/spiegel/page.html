@@ -4,14 +4,14 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #eef0f1; font-family: sans-serif; }
   body { display: flex; flex-direction: column; font-size: 3.7vw; user-select: none; -webkit-user-select: none; }
   #view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; border: 2px solid transparent; }
-  #view.on { border-color: #3ddc97; }
+  #view.on { border-color: var(--accent,#3ddc97); }
   img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   #note { color: #9ca4ab; text-align: center; padding: 0 4vw; }
   [hidden] { display: none; }
   #bar { display: flex; align-items: center; justify-content: space-between; padding: 1vw 0; }
   button { height: 10vw; padding: 0 2.5vw; border: 0; border-radius: 2vw; background: #17191c; color: #eef0f1; font: inherit; white-space: nowrap; }
   button:active { background: #272b30; }
-  button.on { background: #3ddc97; color: #06100b; font-weight: 600; }
+  button.on { background: var(--accent,#3ddc97); color: #06100b; font-weight: 600; }
 </style>
 <div id="view"><div id="note">&nbsp;</div><img id="frame" alt="" hidden></div>
 <div id="bar">

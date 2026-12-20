@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "spiegel",
   "name": { "de": "Bildschirm spiegeln", "en": "Screen mirroring" },
-  "version": "1.2.0",
+  "version": "1.2.1",
   "icon": "monitor",
   "setup": {
     "title": {

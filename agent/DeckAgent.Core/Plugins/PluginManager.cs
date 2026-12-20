@@ -433,7 +433,7 @@ public sealed class PluginManager : IAsyncDisposable
                     Cancel();
                     var stop = _stop = new CancellationTokenSource();
                     Restarting = true;
-                    Status = "Startet …";
+                    Status = Lang.T("Startet …");
                     _loop = Task.Run(async () =>
                     {
                         // The old loop is over, however it ended; the new one must start anyway.
