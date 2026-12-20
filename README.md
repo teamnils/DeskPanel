@@ -38,14 +38,14 @@ The files are not code-signed (no paid certificate, this is a hobby project), so
 release notes:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-2.0.0.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-2.0.1.exe -Algorithm SHA256
 ```
 
-| File (release v2.0.0) | SHA-256 |
+| File (release v2.0.1) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-2.0.0.exe` (Windows setup, install location and options, uninstaller included) | `0da61d717f1032c49d2e074b62637e2706e7764d9e3b18e35e8d9364adee5e68` |
-| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, from release v1.9.3; there is no AppImage of 2.0.0 yet) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
-| `DeskPanel-2.0.0.apk` (Android app, English and German) | `28bbd9cfc6597cbe06a1d44542d4c54a2edaccceec3cd7b06e59a0af8ffa1656` |
+| `DeskPanel-Setup-2.0.1.exe` (Windows setup, install location and options, uninstaller included) | `5471bcdb23afa0b47ca0bfd0e3f4397b5ebab355154683f09c9236e670b5f8e1` |
+| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, from release v1.9.3; there is no AppImage of 2.0.1 yet) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
+| `DeskPanel-2.0.1.apk` (Android app, English and German) | `be537920b1d2bdf8853371411036d696b8ffcd6f7e884fca11d93477d6645ba1` |
 
 All hashes are also in `SHA256SUMS.txt` in the release. On Linux, download the one from release v1.9.3 next to the AppImage and run
 `sha256sum -c SHA256SUMS.txt --ignore-missing`.
@@ -137,7 +137,7 @@ the PC. A charger: the panel is meant to stay plugged in.
 
 ## Install on the PC
 
-1. From [Releases](../../releases), download `DeskPanel-Setup-2.0.0.exe` and run it (for the SmartScreen warning see
+1. From [Releases](../../releases), download `DeskPanel-Setup-2.0.1.exe` and run it (for the SmartScreen warning see
    [Download](#download)).
 2. Choose the install folder and the options: desktop shortcut, Start menu entry, start with Windows, start DeskPanel
    after the install. Without administrator rights the setup installs into your user folder.
@@ -187,7 +187,7 @@ The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 4. When the app asks for **device administrator**, allow it if you want the display to switch off when the
    PC is off. The app only uses "lock screen".
 
-You can also download `DeskPanel-2.0.0.apk` from the release page.
+You can also download `DeskPanel-2.0.1.apk` from the release page.
 
 ### Phone settings
 
