@@ -34,17 +34,16 @@ Trotzdem ausführen**. Der Quellcode ist öffentlich, du kannst alles [selbst ba
 unverändert ist, prüfst du mit dem SHA-256-Hash:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-1.10.1.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-2.0.0.exe -Algorithm SHA256
 ```
 
-| Datei (Release v1.10.1) | SHA-256 |
+| Datei (Release v2.0.0) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-1.10.1.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `9556990cc0dab82bf680f536beb06a3666b1287497300590e3ca88239ad1f0f0` |
-| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, aus Release v1.9.3; 1.10.1 folgt später) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
-| `DeskPanel-1.10.1.apk` (Android-App, Deutsch und Englisch) | `5cc77e4d93a47941e90092d5929d1a430fad38c4c88c8496edddbd66a2870e8d` |
+| `DeskPanel-Setup-2.0.0.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `0da61d717f1032c49d2e074b62637e2706e7764d9e3b18e35e8d9364adee5e68` |
+| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, aus Release v1.9.3; von 2.0.0 gibt es noch kein AppImage) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
+| `DeskPanel-2.0.0.apk` (Android-App, Deutsch und Englisch) | `28bbd9cfc6597cbe06a1d44542d4c54a2edaccceec3cd7b06e59a0af8ffa1656` |
 
-Version 1.11.0 (Einrichtungsassistent, QR-Kopplung, USB) gibt es als **Vorabversion** auf der
-[Release-Seite](../../releases); die Downloads oben bleiben die stabilen. Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei aus Release v1.9.3 neben das AppImage legen und
+Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei aus Release v1.9.3 neben das AppImage legen und
 `sha256sum -c SHA256SUMS.txt --ignore-missing` ausführen.
 
 ### Linux
@@ -103,7 +102,7 @@ Ein Ladegerät: Das Panel soll dauerhaft am Strom hängen.
 
 ## Auf dem PC installieren
 
-1. Unter [Releases](../../releases) `DeskPanel-Setup-1.10.1.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
+1. Unter [Releases](../../releases) `DeskPanel-Setup-2.0.0.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
    [Download](#download)).
 2. Installationsort und Optionen wählen: Desktop-Verknüpfung, Startmenü-Eintrag, Start mit Windows, DeskPanel nach der
    Installation starten. Ohne Administratorrechte installiert das Setup in einen Benutzerordner.
@@ -162,7 +161,7 @@ wird nichts. Unter **App** abschaltbar.
 4. Fragt die App nach **Geräteadministrator**, erlaube es, wenn sich das Display mit dem PC ausschalten soll. Die App
    nutzt nur „Bildschirm sperren“.
 
-Die APK `DeskPanel-1.10.1.apk` gibt es auch auf der Release-Seite.
+Die APK `DeskPanel-2.0.0.apk` gibt es auch auf der Release-Seite.
 
 ### Handy-Einstellungen
 
