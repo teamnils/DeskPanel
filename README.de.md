@@ -86,7 +86,7 @@ Dies ist ein Hobbyprojekt für einen PC und ein Handy. Bitte vor dem Verlass dar
 | OBS-Plugin | gegen eine Attrappe getestet, nicht mit dem echten Programm |
 | Discord-Plugin 2.0.0 | Tests decken nur das Verhalten ohne Anwendungs-ID und die Webhook-Nachricht ab |
 | Spotify-Plugin | Datenfluss mit der Windows-Mediensteuerung getestet; das Widget noch nicht auf dem Handy bestätigt |
-| `uninstall-deskpanel.ps1` und die Deinstallation des Setups | unter Windows 11 real ausgeführt (eigener Ordner, Upgrade, Deinstallation) |
+| `uninstall-deskpanel.ps1` und die Deinstallation des Setups | bis 2.0.1 unter Windows 11 real ausgeführt (eigener Ordner, Upgrade, Deinstallation). Ab 2.0.2 entfernen sie nur Dateien, die DeskPanel selbst installiert hat (in Testordnern mit Fremddateien geprüft, nicht auf einem echten System) |
 | Deutsche und englische Texte | alle PC- und Handy-Texte stammen aus Übersetzungstabellen, die Unit-Tests prüfen; die PC-App lief in beiden Sprachen und wurde zur Laufzeit umgestellt. Handy-Layout auf Englisch: nur Textlängen verglichen, weder auf einem Bildschirm noch auf dem Handy angesehen |
 | Linux-AppImage | unter WSL (Ubuntu 24.04) gebaut und gestartet: Editor antwortet, Plugins kopiert, Autostart und `--uninstall` funktionieren. Nicht getestet auf einem echten Desktop, mit Wayland, Audio oder Fensteraktionen |
 | Andere Handys, andere Android-Versionen, Windows 10 | nicht getestet |
@@ -122,6 +122,8 @@ powershell -ExecutionPolicy Bypass -File .\uninstall-deskpanel.ps1            # 
 powershell -ExecutionPolicy Bypass -File .\uninstall-deskpanel.ps1 -WhatIf    # zeigt nur, was entfernt würde
 ```
 
+Es werden nur Dateien entfernt, die DeskPanel installiert hat. Andere Dateien im Installationsordner bleiben, und der Ordner wird nur entfernt, wenn er danach leer ist.
+
 Das Protokoll steht in `%TEMP%\DeskPanel-uninstall.log`.
 
 | Ort | Inhalt |
@@ -150,6 +152,10 @@ nie mit Administratorrechten. Fehlt Microsoft WebView2, sagt DeskPanel das und �
 
 Einmal täglich fragt der Editor bei GitHub nach einer neueren Version und zeigt einen Link; heruntergeladen
 wird nichts. Unter **App** abschaltbar.
+
+### USB-Kabel (optional)
+
+WLAN ist der normale Weg. Für zusätzlich ein Kabel: im Setup **USB-Kabel-Unterstützung** ankreuzen (lädt Googles `adb` von dl.google.com) und einmal **USB-Debugging** am Handy einschalten: Einstellungen → Über das Telefon → siebenmal auf *Build-Nummer* tippen → Entwickleroptionen → USB-Debugging, dann diesen PC am Handy erlauben. Wird das Kabel gezogen, wechselt das Handy selbst zu WLAN zurück. USB wurde nur gegen einen simulierten adb-Server getestet, **noch nicht mit einem echten Handy**.
 
 ## Auf dem Handy installieren
 
@@ -292,7 +298,7 @@ Laden funktioniert. Das Kabel ist im fertigen Dock noch nicht verlegt, der Auswu
 | Das Handy findet den PC nicht | Gleiches WLAN und Subnetz? „Client-Isolation“ im Router oder ein Gastnetz blockiert es. PC-Adresse unter *Einstellungen* eintragen; der PC braucht eine private IPv4-Adresse |
 | Windows-Firewall-Abfrage | Nur für *Private* Netzwerke erlauben. Das Setup legt schon Regeln für TCP 8765 und UDP 8766 im lokalen Subnetz an; wurde die Abfrage abgelehnt, `DeckAgent.exe` unter *Windows-Sicherheit → Firewall → Zugelassene Apps* erlauben |
 | „Der Computer wurde durch Windows geschützt“ (SmartScreen) | Die Dateien sind nicht code-signiert. **Weitere Informationen → Trotzdem ausführen** und den SHA-256-Hash mit den Release-Notizen vergleichen (siehe [Download](#download)) |
-| USB oder WLAN? | Das Handy spricht über das Netzwerk mit dem PC, ein USB-Protokoll gibt es nicht. USB-Tethering geht, wenn du auf dem Handy die PC-Adresse in diesem Tethering-Netz einträgst |
+| USB oder WLAN? | Das Kabel ist optional, siehe [USB-Kabel](#usb-kabel-optional). Das Handy erreicht den PC dann über `adb reverse` und wechselt zu WLAN zurück, wenn das Kabel gezogen wird. USB-Tethering geht auch, wenn du auf dem Handy die PC-Adresse in diesem Tethering-Netz einträgst |
 
 ## So funktioniert es
 

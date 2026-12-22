@@ -134,6 +134,18 @@ public sealed class UsbTests
     }
 
     [Fact]
+    public async Task A_refused_forwarding_is_tried_again_without_a_replug()
+    {
+        await using var adb = new FakeAdb { RefuseForward = true };
+        await using var usb = Bridge(adb.EndPoint);
+        usb.Start();
+        adb.Devices("ABC123\tdevice\n");
+        await Until(() => usb.State == "error", "error");
+        adb.RefuseForward = false;
+        await Until(() => usb.State == "ready", "ready after the retry");
+    }
+
+    [Fact]
     public async Task Without_adb_it_says_so_and_it_finds_a_server_that_appears_later()
     {
         var free = new TcpListener(IPAddress.Loopback, 0);

@@ -50,6 +50,30 @@ public sealed class ConnectionTests : IDisposable
     }
 
     [Fact]
+    public async Task One_address_cannot_use_up_all_places_with_unfinished_logins()
+    {
+        await using var server = await Server();
+        var idle = new List<System.Net.WebSockets.ClientWebSocket>();
+        try
+        {
+            // The server waits for the login; these never send it.
+            for (var i = 0; i < 3; i++)
+            {
+                var socket = new System.Net.WebSockets.ClientWebSocket();
+                idle.Add(socket);
+                await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{server.Port}/ws"), Ct);
+            }
+            using var rejected = new System.Net.WebSockets.ClientWebSocket();
+            await Assert.ThrowsAsync<System.Net.WebSockets.WebSocketException>(
+                () => rejected.ConnectAsync(new Uri($"ws://127.0.0.1:{server.Port}/ws"), Ct));
+        }
+        finally { foreach (var socket in idle) socket.Dispose(); }
+        // Once they are gone, a phone gets in again.
+        await Task.Delay(500, Ct);
+        using var phone = await Phone(server);
+    }
+
+    [Fact]
     public async Task A_phone_that_stops_reading_is_cut_off_and_holds_up_nobody()
     {
         await using var server = await Server();

@@ -19,8 +19,8 @@ android {
         minSdk = 26
         // One sideloaded phone with Android 9: target exactly that behaviour.
         targetSdk = 28
-        versionCode = 18
-        versionName = "2.0.1"
+        versionCode = 19
+        versionName = "2.0.2"
     }
 
     signingConfigs {

@@ -33,7 +33,7 @@ public sealed class ServerOptions
 /// </summary>
 public sealed class DeckServer : IAsyncDisposable
 {
-    private const int MaxMessageBytes = 4096, MaxConnections = 8;
+    private const int MaxMessageBytes = 4096, MaxConnections = 8, MaxLoginsPerAddress = 3;
 
     private readonly ConfigStore _store;
     private readonly ActionExecutor _executor;
@@ -41,6 +41,8 @@ public sealed class DeckServer : IAsyncDisposable
     private readonly Func<string?, bool?> _micMuted;
     private readonly ServerOptions _options;
     private readonly AuthThrottle _throttle = new();
+    // Connections of one address that have not logged in yet: one device cannot use up all the places.
+    private readonly ConcurrentDictionary<string, int> _logins = new();
     private readonly ConcurrentDictionary<Client, byte> _clients = new();
     private readonly CancellationTokenSource _stop = new();
     private WebApplication? _app;
@@ -219,9 +221,17 @@ public sealed class DeckServer : IAsyncDisposable
         if (ctx.Request.Headers.ContainsKey("Origin")) { Reject(ctx, 403, $"rejected browser request from {key}"); return; }
         if (!ctx.WebSockets.IsWebSocketRequest) { Reject(ctx, 400, $"non-websocket request from {key}"); return; }
         if (_throttle.IsBlocked(key)) { Reject(ctx, 429, $"throttled {key}"); return; }
+        if (_logins.AddOrUpdate(key, 1, (_, n) => n + 1) > MaxLoginsPerAddress)
+        {
+            LoginDone(key);
+            Reject(ctx, 429, $"too many unfinished logins from {key}");
+            return;
+        }
+        var loginOpen = true;
         if (Interlocked.Increment(ref _connections) > MaxConnections)
         {
             Interlocked.Decrement(ref _connections);
+            LoginDone(key);
             Reject(ctx, 503, "too many connections");
             return;
         }
@@ -231,7 +241,9 @@ public sealed class DeckServer : IAsyncDisposable
             using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, _stop.Token);
             var client = new Client(socket) { Path = PathOf(ctx.Connection.RemoteIpAddress) };
-            var result = await AuthenticateAsync(client, key, linked.Token);
+            Login result;
+            try { result = await AuthenticateAsync(client, key, linked.Token); }
+            finally { LoginDone(key); loginOpen = false; }
             if (result == Login.Aborted)
             {
                 // Nobody proved or failed anything: a phone that came in a bad moment of its Wi-Fi must not
@@ -260,8 +272,14 @@ public sealed class DeckServer : IAsyncDisposable
         }
         finally
         {
+            if (loginOpen) LoginDone(key);
             Interlocked.Decrement(ref _connections);
         }
+    }
+
+    private void LoginDone(string key)
+    {
+        if (_logins.AddOrUpdate(key, 0, (_, n) => Math.Max(0, n - 1)) == 0) _logins.TryRemove(new KeyValuePair<string, int>(key, 0));
     }
 
     /// <summary>The APK holds no secrets, but is only offered while the user is pairing.</summary>

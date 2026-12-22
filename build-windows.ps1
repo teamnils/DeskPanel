@@ -49,6 +49,13 @@ if (-not $SkipPublish) {
 if ($Apk) { Copy-Item $Apk (Join-Path $agent 'DeskPanel.apk') -Force }
 if (-not (Test-Path (Join-Path $agent 'DeskPanel.apk'))) { Write-Warning 'No DeskPanel.apk in the setup: the phone app download in the editor will not work. Pass -Apk.' }
 
+# the list of what the setup installs: the uninstaller removes exactly these files and nothing else
+$listFile = Join-Path $agent 'deskpanel-files.txt'
+if (Test-Path $listFile) { Remove-Item $listFile -Force }
+$base = (Resolve-Path $agent).Path.TrimEnd('\') + '\'
+Get-ChildItem $agent -Recurse -File | ForEach-Object { $_.FullName.Substring($base.Length) } | Sort-Object |
+    Set-Content -Path $listFile -Encoding UTF8
+
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source }

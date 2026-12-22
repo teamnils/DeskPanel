@@ -32,7 +32,15 @@ try {
     Start-Sleep -Seconds 1
 
     # program files: only admins can write there, so the elevated task cannot be hijacked
-    if (Test-Path $program) { Remove-Item (Join-Path $program '*') -Recurse -Force }
+    # only the files of the previous installation (its list), never anything else in that folder
+    $previous = Join-Path $program 'deskpanel-files.txt'
+    if (Test-Path $previous) {
+        $root = [IO.Path]::GetFullPath($program).TrimEnd('\') + '\'
+        foreach ($n in (Get-Content $previous -Encoding UTF8 | Where-Object { $_ })) {
+            $full = [IO.Path]::GetFullPath((Join-Path $program $n.Trim()))
+            if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $full -PathType Leaf)) { Remove-Item -LiteralPath $full -Force }
+        }
+    }
     New-Item -ItemType Directory -Force $program | Out-Null
     Copy-Item (Join-Path $Source '*') $program -Recurse -Force
 

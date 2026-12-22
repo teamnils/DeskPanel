@@ -100,7 +100,15 @@ Name: "{autodesktop}\DeskPanel"; Filename: "{app}\DeskPanel.exe"; Tasks: desktop
 Filename: "{app}\DeskPanel.exe"; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}"
+; Only what DeskPanel put there: the files of [Files] go by themselves, these were made later. Foreign files stay.
+Type: files; Name: "{app}\adb\adb.exe"
+Type: files; Name: "{app}\adb\AdbWinApi.dll"
+Type: files; Name: "{app}\adb\AdbWinUsbApi.dll"
+Type: files; Name: "{app}\adb\NOTICE.txt"
+Type: dirifempty; Name: "{app}\adb"
+Type: files; Name: "{app}\install-mode"
+Type: files; Name: "{app}\apk-cert.sha256"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 function Powershell(const Args: String): Integer;

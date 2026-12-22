@@ -119,24 +119,39 @@ public sealed class UsbBridge(Func<int> port, Func<bool> enabled, Func<bool>? st
         var stream = client.GetStream();
         await RequestAsync(stream, "host:track-devices", ct);
         var reversed = new HashSet<string>();
+        var devices = ParseDevices(await ReadBlockAsync(stream, ct));
         while (enabled())
         {
-            var devices = ParseDevices(await ReadBlockAsync(stream, ct));
             var ready = devices.Where(d => d.State == "device").Select(d => d.Serial).ToHashSet();
             // A phone that was unplugged loses its forwarding: set it up again when it returns.
             reversed.IntersectWith(ready);
-            _ready = reversed;
             var failed = false;
             foreach (var serial in ready.Where(s => !reversed.Contains(s)))
             {
                 if (await TryReverseAsync(serial, ct)) reversed.Add(serial);
                 else failed = true;
             }
+            // A copy: the install reads it from another thread while this one goes on.
+            _ready = reversed.ToHashSet();
             Set(reversed.Count > 0 ? "ready"
                 : failed ? "error"
                 : devices.Any(d => d.State == "unauthorized") ? "unauthorized"
                 : devices.Count > 0 ? "offline"
                 : "nodevice");
+            // adb only reports changes. A failed forwarding is tried again after a while, not only after a replug.
+            var change = ReadBlockAsync(stream, ct);
+            while (failed && await Task.WhenAny(change, Task.Delay(_retry * 2, ct)) != change)
+            {
+                failed = false;
+                foreach (var serial in ready.Where(s => !reversed.Contains(s)))
+                {
+                    if (await TryReverseAsync(serial, ct)) reversed.Add(serial);
+                    else failed = true;
+                }
+                _ready = reversed.ToHashSet();
+                if (reversed.Count > 0) Set("ready");
+            }
+            devices = ParseDevices(await change);
         }
     }
 

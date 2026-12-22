@@ -116,9 +116,21 @@ internal static class Program
                 return 0;
             }
         }
-        if (Directory.Exists(dataDir)) Directory.Delete(dataDir, true);
+        RemoveOwnData(dataDir);
         Console.WriteLine(T("Autostart und Konfiguration entfernt.", "Autostart and configuration removed."));
         return 0;
+    }
+
+    /// <summary>Only what DeskPanel makes in its folder. Anything else in it (a --data-dir may be any folder) stays.</summary>
+    internal static void RemoveOwnData(string dataDir)
+    {
+        if (!Directory.Exists(dataDir)) return;
+        foreach (var name in new[] { "config.json", "settings.json", "agent.lock", "setup-pending", "hotspot.started" })
+            File.Delete(Path.Combine(dataDir, name));
+        foreach (var name in new[] { "backups", "logs", "plugins", "icons" })
+            if (Path.Combine(dataDir, name) is var folder && Directory.Exists(folder)) Directory.Delete(folder, true);
+        if (!Directory.EnumerateFileSystemEntries(dataDir).Any()) Directory.Delete(dataDir);
+        else Console.WriteLine(T("Der Ordner enthält noch andere Dateien und bleibt.", "The folder holds other files and stays."));
     }
 
     private static bool StartAdb()

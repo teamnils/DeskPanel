@@ -87,6 +87,46 @@ function Remove-Tree($path) {
     try { Remove-Item -LiteralPath $path -Force -Recurse -ErrorAction Stop } catch { if (Test-Path -LiteralPath $path) { Remove-OnReboot $path } }
 }
 
+# ---- removes only what DeskPanel itself put into a program folder; foreign files stay, the folder goes only if empty
+function Get-OwnFiles([string]$dir) {
+    $manifest = Join-Path $dir 'deskpanel-files.txt'
+    $names = @('deskpanel-files.txt', 'install-mode', 'apk-cert.sha256', 'uninstall-deskpanel.ps1',
+        'adb\adb.exe', 'adb\AdbWinApi.dll', 'adb\AdbWinUsbApi.dll', 'adb\NOTICE.txt')
+    if (Test-Path -LiteralPath $manifest) {
+        $names += @(Get-Content -LiteralPath $manifest -Encoding UTF8 | Where-Object { $_ -and $_.Trim() })
+    } else {
+        # an install without the list: the known files, and the libraries only of a folder that is DeskPanel's
+        $names += 'DeckAgent.exe', 'DeskPanel.exe', 'DeskPanel.apk', 'hotspot.ps1', 'DeckAgent.deps.json', 'DeckAgent.runtimeconfig.json', 'createdump.exe'
+        if (Test-Path -LiteralPath (Join-Path $dir 'DeckAgent.dll')) {
+            $names += @(Get-ChildItem -LiteralPath $dir -Filter '*.dll' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+            foreach ($sub in Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue) {
+                if ($sub.Name -eq 'plugins') { $names += @(Get-ChildItem -LiteralPath $sub.FullName -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($dir.Length + 1) }) }
+                else { $names += @(Get-ChildItem -LiteralPath $sub.FullName -Filter '*.resources.dll' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($dir.Length + 1) }) }
+            }
+        }
+    }
+    $root = [IO.Path]::GetFullPath($dir).TrimEnd('\') + '\'
+    foreach ($n in $names) {
+        $full = [IO.Path]::GetFullPath((Join-Path $dir $n.Trim()))
+        if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $full -PathType Leaf)) { $full }
+    }
+}
+function Remove-OwnFiles([string]$dir) {
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return }
+    $own = @(Get-OwnFiles $dir | Select-Object -Unique)
+    if ($WhatIf) { foreach ($f in $own) { Log (T "wuerde loeschen: $f" "would delete: $f") }; return }
+    Log (T "loesche die Dateien von DeskPanel in $dir ($($own.Count))" "deleting DeskPanel's own files in $dir ($($own.Count))")
+    foreach ($f in $own) {
+        try { Remove-Item -LiteralPath $f -Force -ErrorAction Stop } catch { if (Test-Path -LiteralPath $f) { Remove-OnReboot $f } }
+    }
+    # empty folders, deepest first; a folder with anything else in it stays
+    Get-ChildItem -LiteralPath $dir -Recurse -Directory -Force -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object {
+        if (-not (Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    }
+    if (-not (Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue }
+    elseif (Test-Path -LiteralPath $dir) { Log (T "Der Ordner bleibt, es liegen noch fremde Dateien darin: $dir" "The folder stays, it still holds other files: $dir") }
+}
+
 # ---- 1. scheduled tasks, then every process that could lock files (agent, plugin host, plugin children)
 foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'DeskPanel*' })) {
     if ($WhatIf) { Log (T "wuerde Aufgabe entfernen: $($t.TaskName)" "would remove task: $($t.TaskName)"); continue }
@@ -169,7 +209,7 @@ foreach ($d in $programDirs) {
         Log 'script runs from the install folder, it is removed on next reboot'
         if (-not $WhatIf) { Remove-OnReboot $PSCommandPath }
     }
-    Remove-Tree $d
+    Remove-OwnFiles $d
 }
 if ($deleteData -or $WhatIf -and $RemoveData) { foreach ($d in $dataDirs) { Remove-Tree $d } }
 else { Log (T 'Eigene Daten bleiben erhalten.' 'Your data is kept.') }

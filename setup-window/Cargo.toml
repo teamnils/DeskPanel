@@ -1,7 +1,7 @@
 # The desktop app: a window and a tray icon around the pages the agent serves on 127.0.0.1.
 [package]
 name = "deskpanel-app"
-version = "2.0.1"
+version = "2.0.2"
 edition = "2021"
 
 [[bin]]

@@ -120,7 +120,7 @@ This is a hobby project made for one PC and one phone. Please read this before y
 | Discord plugin 2.0.0 | only its behaviour without an application ID and its webhook message are covered by tests |
 | Spotify plugin | data flow covered by tests with the Windows media controls; the widget not yet confirmed on the phone |
 | Phone UI layout | browser checks at 640×320 up to 823×411 CSS pixels |
-| `uninstall-deskpanel.ps1` and the setup's uninstaller | run for real on Windows 11 (custom folder, upgrade, uninstall) |
+| `uninstall-deskpanel.ps1` and the setup's uninstaller | up to 2.0.1 run for real on Windows 11 (custom folder, upgrade, uninstall). Since 2.0.2 they remove only the files DeskPanel installed (checked in scratch folders with foreign files, not on a real system) |
 | Autostart and CPU temperature after a PC reboot | not verified |
 | English and German texts | all PC and phone texts come from translation tables checked by unit tests; the PC app was run in both languages and switched at run time. Phone layout in English: string lengths compared only, not looked at on a screen or on the phone |
 | Linux AppImage | built and started under WSL (Ubuntu 24.04): editor answers, plugins copied, autostart entry and `--uninstall` work; platform helpers covered by unit tests. Not tested on a real desktop, Wayland, audio, or window actions |
@@ -157,6 +157,8 @@ Your data (`config.json`, plugins, logs) is kept unless you answer yes or pass `
 powershell -ExecutionPolicy Bypass -File .\uninstall-deskpanel.ps1            # asks about your data
 powershell -ExecutionPolicy Bypass -File .\uninstall-deskpanel.ps1 -WhatIf    # only list what would be removed
 ```
+
+Only files that DeskPanel installed are removed; other files in the install folder stay, and the folder is removed only if it is empty afterwards.
 
 The log is written to `%TEMP%\DeskPanel-uninstall.log`.
 
@@ -340,7 +342,7 @@ works. The cable is not yet mounted in the final dock, and the push-out button i
 | The phone cannot find the PC | Same Wi-Fi and same subnet? Router "client isolation" or a guest network blocks it. Enter the PC address under *Einstellungen*; the PC needs a private IPv4 address |
 | Windows Firewall prompt | Allow it for *Private* networks only. The installer already adds rules for TCP 8765 and UDP 8766 on the local subnet; if you denied the prompt, allow `DeckAgent.exe` under *Windows Security → Firewall → Allowed apps* |
 | "Windows protected your PC" (SmartScreen) | The files are not code-signed. **More info → Run anyway**, and compare the SHA-256 hash with the release notes (see [Download](#download)) |
-| USB or Wi-Fi? | The phone talks to the PC over the network, there is no USB protocol. USB tethering works if you enter the PC's address on that tethering network |
+| USB or Wi-Fi? | The cable is optional, see [USB cable](#usb-cable-optional). The phone then reaches the PC through `adb reverse` and falls back to Wi-Fi when the cable is pulled. USB tethering also works if you enter the PC's address on that tethering network |
 
 ## How it works
 
