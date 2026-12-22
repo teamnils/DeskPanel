@@ -34,16 +34,18 @@ Trotzdem ausführen**. Der Quellcode ist öffentlich, du kannst alles [selbst ba
 unverändert ist, prüfst du mit dem SHA-256-Hash:
 
 ```powershell
-Get-FileHash .\DeskPanel-Setup-2.0.1.exe -Algorithm SHA256
+Get-FileHash .\DeskPanel-Setup-2.0.2.exe -Algorithm SHA256
 ```
 
-| Datei (Release v2.0.1) | SHA-256 |
+| Datei (Release v2.0.2, Vorabversion) | SHA-256 |
 |---|---|
-| `DeskPanel-Setup-2.0.1.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `5471bcdb23afa0b47ca0bfd0e3f4397b5ebab355154683f09c9236e670b5f8e1` |
-| `DeskPanel-1.9.3-x86_64.AppImage` (Linux, aus Release v1.9.3; von 2.0.1 gibt es noch kein AppImage) | `e6a668fb75f15c6793346f379067ec4944af583b51e1ec74276375f2c00820f8` |
-| `DeskPanel-2.0.1.apk` (Android-App, Deutsch und Englisch) | `be537920b1d2bdf8853371411036d696b8ffcd6f7e884fca11d93477d6645ba1` |
+| `DeskPanel-Setup-2.0.2.exe` (Windows-Setup mit Installationsort, Optionen und Deinstallation) | `c2498dcf7e6b7cb37e4ef0338895e3878d0a4092730a2da9b91c3e858101a3f9` |
+| `DeskPanel-2.0.2-x86_64.AppImage` (Linux) | `a069e4a1483b931a322b49628e77b723643617f80245ef60fe12c49e5dea98a8` |
+| `DeskPanel-2.0.2.apk` (Android-App, Deutsch und Englisch) | `9a08833ebc1363ce6f148cfb615468e1b08317f2c27b3f328f3457fa6f9af328` |
 
-Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei aus Release v1.9.3 neben das AppImage legen und
+Release v2.0.2 ist als Vorabversion markiert (Setup und Deinstallation sind noch nicht auf einem echten System getestet). Öffne es über die [Releases-Seite](https://github.com/teamnils/DeskPanel/releases/tag/v2.0.2); *latest* zeigt weiter auf 2.0.1.
+
+Alle Hashes stehen auch in `SHA256SUMS.txt` im Release. Unter Linux die Datei neben das AppImage legen und
 `sha256sum -c SHA256SUMS.txt --ignore-missing` ausführen.
 
 ### Linux
@@ -52,10 +54,10 @@ Die Linux-Version ist derselbe Agent ohne Tray-Symbol und **weniger getestet als
 Der SmartScreen-Hinweis gilt nur für Windows; unter Linux muss das AppImage nur ausführbar sein.
 
 ```bash
-chmod +x DeskPanel-1.9.3-x86_64.AppImage
-./DeskPanel-1.9.3-x86_64.AppImage                   # startet den Agent, zeigt den Editor-Link, öffnet den Browser
-./DeskPanel-1.9.3-x86_64.AppImage --autostart on    # beim Login starten (~/.config/autostart/deskpanel.desktop)
-./DeskPanel-1.9.3-x86_64.AppImage --lang de         # Sprache festlegen: auto, de oder en
+chmod +x DeskPanel-2.0.2-x86_64.AppImage
+./DeskPanel-2.0.2-x86_64.AppImage                   # startet den Agent, zeigt den Editor-Link, öffnet den Browser
+./DeskPanel-2.0.2-x86_64.AppImage --autostart on    # beim Login starten (~/.config/autostart/deskpanel.desktop)
+./DeskPanel-2.0.2-x86_64.AppImage --lang de         # Sprache festlegen: auto, de oder en
 ```
 
 Für die passenden Buttons werden `xdotool` (Tasten, Text), `wmctrl` (Fenster nach vorn) und `pactl` (Lautstärke,
@@ -64,7 +66,7 @@ Vorerst nur unter Windows: virtueller Bildschirm, Bildschirmspiegelung mit Touch
 Icon-Bilder, CPU-Temperatur, GPU-Werte. Starten AppImages nicht (kein FUSE), hilft `--appimage-extract-and-run`.
 
 **Deinstallation unter Linux:** Das AppImage braucht keine Installation, also einfach die Datei löschen. Um vorher
-auch Konfiguration und Autostart-Eintrag zu entfernen, `./DeskPanel-1.9.3-x86_64.AppImage --uninstall` ausführen
+auch Konfiguration und Autostart-Eintrag zu entfernen, `./DeskPanel-2.0.2-x86_64.AppImage --uninstall` ausführen
 (mit `--yes` ohne Rückfrage). Das löscht `~/.config/deskpanel` und `~/.config/autostart/deskpanel.desktop`.
 
 ## Sprache
@@ -102,7 +104,7 @@ Ein Ladegerät: Das Panel soll dauerhaft am Strom hängen.
 
 ## Auf dem PC installieren
 
-1. Unter [Releases](../../releases) `DeskPanel-Setup-2.0.1.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
+1. Unter [Releases](../../releases) `DeskPanel-Setup-2.0.2.exe` herunterladen und starten (zur SmartScreen-Warnung siehe
    [Download](#download)).
 2. Installationsort und Optionen wählen: Desktop-Verknüpfung, Startmenü-Eintrag, Start mit Windows, DeskPanel nach der
    Installation starten. Ohne Administratorrechte installiert das Setup in einen Benutzerordner.
@@ -167,7 +169,7 @@ WLAN ist der normale Weg. Für zusätzlich ein Kabel: im Setup **USB-Kabel-Unter
 4. Fragt die App nach **Geräteadministrator**, erlaube es, wenn sich das Display mit dem PC ausschalten soll. Die App
    nutzt nur „Bildschirm sperren“.
 
-Die APK `DeskPanel-2.0.1.apk` gibt es auch auf der Release-Seite.
+Die APK `DeskPanel-2.0.2.apk` gibt es auch auf der Release-Seite.
 
 ### Handy-Einstellungen
 
